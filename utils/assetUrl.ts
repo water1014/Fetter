@@ -29,6 +29,7 @@ const stripLead = (p: string) => p.replace(/^\/+/, '');
 export function assetMirrors(path: string): string[] {
     const p = stripLead(path);
     return [
+        `./${p}`,
         `https://cdn.jsdelivr.net/gh/${ASSETS_REPO}@${ASSETS_REF}/${p}`,
         `https://fastly.jsdelivr.net/gh/${ASSETS_REPO}@${ASSETS_REF}/${p}`,
         `https://gcore.jsdelivr.net/gh/${ASSETS_REPO}@${ASSETS_REF}/${p}`,
