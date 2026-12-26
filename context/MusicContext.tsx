@@ -95,19 +95,10 @@ const normalizeHost = (u: string): string => (u || '').trim().replace(/\/+$/, ''
  * @param central 只有 MusicProvider 传：它把中心地址放进了 state，好让界面在中心
  *                地址变化时重渲染；其余调用方省略，直接现读中心配置。
  */
-/** 音乐默认走用户自己的 NCMAPI 服务；只有中心地址被改成别的（自建 worker）时才跟随中心。 */
-export const MUSIC_DEFAULT_NCM_BASE = 'https://api-enhance-eight.vercel.app';
-
 export const resolveMusicWorkerUrl = (
   cfg?: Pick<MusicCfg, 'workerUrl'> | null,
   central?: string,
-): string => {
-  const own = normalizeHost(cfg?.workerUrl || '');
-  if (own) return own;
-  const center = normalizeHost(central || '') || normalizeHost(getProxyWorkerUrl());
-  if (!center || center === normalizeHost(DEFAULT_PROXY_WORKER)) return MUSIC_DEFAULT_NCM_BASE;
-  return center;
-};
+): string => normalizeHost(cfg?.workerUrl || '') || normalizeHost(central || '') || getProxyWorkerUrl();
 
 // 存量迁移：把"其实是跟着中心走"的地址收敛成空串（= 跟随）。命中三种：
 //   1. 已死的两个历史公共实例（sully-n.qegj567.workers.dev 国内超时、
