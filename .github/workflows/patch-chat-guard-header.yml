@@ -1,0 +1,29 @@
+name: patch-chat-guard-header
+on: push
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const p = 'apps/Chat.tsx';
+          let s = fs.readFileSync(p, 'utf8');
+          const anchor = '                  .sully-chat-inputbar textarea,.sully-chat-inputbar button{pointer-events:auto!important;visibility:visible!important;}';
+          if (!s.includes(anchor)) throw new Error('anchor not found');
+          const add = anchor + '\n                  .sully-chat-header{padding-top:calc(var(--chrome-top) - 1.1rem)!important;margin-top:0!important;}';
+          s = s.replace(anchor, add);
+          fs.writeFileSync(p, s);
+          console.log('ok');
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "聊天顶栏上提：压过白框 CSS 的内联 padding"
+          git push
