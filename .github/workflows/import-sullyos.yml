@@ -17,8 +17,8 @@ jobs:
       - name: Clone SullyOS
         run: git clone --depth 1 https://github.com/qegj567-cloud/SullyOS.git /tmp/sullyos
 
-      - name: Copy files (including .github)
-        run: rsync -a --exclude='.git' /tmp/sullyos/ ./
+      - name: Copy files (skip workflows)
+        run: rsync -a --exclude='.git' --exclude='.github/workflows' /tmp/sullyos/ ./
 
       - name: Strip flagged key from videoParser
         run: |
