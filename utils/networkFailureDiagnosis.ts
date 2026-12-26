@@ -1290,6 +1290,25 @@ export const describeConsoleErrorArgs = (args: unknown[]): { message: string; st
         } catch {
             fallbackStr = arg && typeof arg === 'object' ? '[object Object]' : '[unprintable]';
         }
+        if (fallbackStr === '[object Object]' && arg && typeof arg === 'object') {
+            try {
+                const rec = arg as Record<string, unknown>;
+                const brief: Record<string, string> = {};
+                for (const k of Object.keys(rec).slice(0, 12)) {
+                    const v = (rec as any)[k];
+                    if (v == null) continue;
+                    if (typeof v === 'string') brief[k] = v.length > 160 ? v.slice(0, 160) + '…' : v;
+                    else if (typeof v === 'number' || typeof v === 'boolean') brief[k] = String(v);
+                    else if (v instanceof Error) brief[k] = v.name + ': ' + v.message;
+                    else if (typeof v === 'object') {
+                        const nn = (v as any).name; const mm = (v as any).message;
+                        brief[k] = (typeof nn === 'string' || typeof mm === 'string') ? [nn, mm].filter(x => typeof x === 'string').join(': ') : '[object]';
+                    }
+                }
+                const json = JSON.stringify(brief);
+                if (json && json !== '{}') fallbackStr = 'Object ' + json;
+            } catch { /* 序列化失败就还是 [object Object] */ }
+        }
         messageParts.push(fallbackStr);
     }
 
