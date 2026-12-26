@@ -1,4 +1,5 @@
 import { withReplyCancellation, type ReplyRun } from './chatReplyCancellation';
+import { deliverImageStudioImages, extractImageStudioMarkers, stripImageStudioMarkers } from './imageStudioChat';
 import { appendInstantTraceEntry } from './instantTraceLog';
 import { stripDisabledMonthlyRecall } from './monthlyRecall';
 import { dialogueMaxTokens } from './characterApi';
@@ -749,6 +750,13 @@ export async function applyAssistantPostProcessing(
     } = hooks;
     // 每落一条气泡都要刷新界面：调用方给了读法就只读界面画得出来的那一截。
     const readRefreshTail = () => hooks.loadRefreshMessages?.() ?? DB.getRecentMessagesByCharId(char.id, 200);
+    try {
+        const __imageStudioPrompts = extractImageStudioMarkers(rawAiContent);
+        if (__imageStudioPrompts.length) {
+            rawAiContent = stripImageStudioMarkers(rawAiContent);
+            void deliverImageStudioImages(char.id, __imageStudioPrompts, async () => { setMessages(await readRefreshTail()); });
+        }
+    } catch (e) { console.warn('[ImageStudio] 标记处理失败', e); }
     const {
         xsecTokenCache: xsecTokenCacheRef,
         commentUserIdCache: commentUserIdCacheRef,
