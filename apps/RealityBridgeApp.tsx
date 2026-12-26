@@ -8,7 +8,7 @@ type Toggles = Record<string, boolean>;
 const DEFAULT_TOGGLES: Toggles = {
     'sense.on': true, 'sense.battery': true, 'sense.network': true, 'sense.apps': true,
     'act.on': false, 'act.torch': true, 'act.volume': true, 'act.brightness': true,
-    'act.app': true, 'act.url': true, 'act.alarm': true, 'act.timer': true, 'act.media': true,
+    'act.app': true, 'act.url': true, 'act.alarm': true, 'act.timer': true, 'act.media': true, 'act.dnd': true, 'act.calendar': true,
 };
 
 function loadToggles(): Toggles {
@@ -59,6 +59,7 @@ const RealityBridgeApp: React.FC = () => {
     const [alarmH, setAlarmH] = useState(7);
     const [alarmM, setAlarmM] = useState(0);
     const [timerMin, setTimerMin] = useState(20);
+    const [eventTitle, setEventTitle] = useState('');
     const [screenText, setScreenText] = useState('');
     const [tapX, setTapX] = useState(540);
     const [tapY, setTapY] = useState(1200);
@@ -70,6 +71,7 @@ const RealityBridgeApp: React.FC = () => {
     const available = isRealityBridgeAvailable();
     const connected = !!status?.accessibilityConnected;
     const senseOn = !!toggles['sense.on'];
+    const dndText = snap ? (snap.dnd === 'none' ? '开着' : snap.dnd === 'priority' ? '仅重要提醒' : snap.dnd === 'alarms' ? '仅闹钟' : '关着') : '—';
     const actOn = !!toggles['act.on'];
 
     const setToggle = (key: string, value: boolean) => {
@@ -221,6 +223,7 @@ const RealityBridgeApp: React.FC = () => {
                                     <div className="text-[11px] text-slate-400 mt-0.5">今日最多</div>
                                 </div>
                             </div>
+                            <div className="text-[12px] text-slate-500 pt-3">屏幕{snap?.screenOn ? '亮着' : '息屏'}{snap?.locked ? ' · 已锁屏' : ''} · 勿扰{dndText}</div>
                             <div className="text-[12px] text-slate-400 leading-relaxed pt-3">
                                 感知数据只保存在这台手机上。{snap?.apps?.length ? `今天用得最多：${snap.apps.map(a => `${a.label} ${a.minutes} 分钟`).join('、')}` : (snap?.hasUsageAccess ? '今天还没记到使用时长' : '没给「使用情况访问」权限，读不到在看什么')}
                             </div>
@@ -294,6 +297,8 @@ const RealityBridgeApp: React.FC = () => {
                                 ['act.url', '🌐', '打开网页', '用浏览器打开链接'],
                                 ['act.alarm', '⏰', '设闹钟与倒计时', '交给系统时钟'],
                                 ['act.media', '📸', '媒体控制', '暂停 / 继续 / 上一首 / 下一首'],
+                                ['act.dnd', '🌙', '勿扰模式', '关掉响铃与横幅'],
+                                ['act.calendar', '📅', '日程', '新建一条系统日历事件'],
                             ].map(([key, icon, title, desc]) => (
                                 <div key={key} className="flex items-start gap-3 px-4 py-3">
                                     <IconBox>{icon}</IconBox>
@@ -361,6 +366,19 @@ const RealityBridgeApp: React.FC = () => {
                                     <input className={numCls} type="number" min={1} value={timerMin} onChange={e => setTimerMin(Number(e.target.value))} />
                                     <span className="text-xs text-slate-400">分钟后</span>
                                     <button disabled={!canAct('act.timer')} className={pillBtn} onClick={() => guard(() => realityBridge.setTimer({ seconds: Math.max(1, timerMin) * 60, message: '到点啦' }))}>设倒计时</button>
+                                </div>
+                                <div className="flex items-center gap-2 flex-wrap pt-2">
+                                    <span className="text-xs text-slate-400">勿扰</span>
+                                    <button disabled={!canAct('act.dnd')} className={pillBtn} onClick={() => guard(() => realityBridge.setDnd({ on: true }))}>打开</button>
+                                    <button disabled={!canAct('act.dnd')} className={pillBtn} onClick={() => guard(() => realityBridge.setDnd({ on: false }))}>关掉</button>
+                                    <button className={pillBtn} onClick={() => guard(() => realityBridge.openDndAccessSettings())}>去给勿扰权限</button>
+                                </div>
+                                <div className="pt-2">
+                                    <div className="text-[12px] text-slate-400">日程</div>
+                                    <div className="flex gap-2 pt-1">
+                                        <input value={eventTitle} onChange={e => setEventTitle(e.target.value)} placeholder="一小时后吃饭" className={inputCls} />
+                                        <button disabled={!canAct('act.calendar')} className={pillBtn} onClick={() => guard(() => realityBridge.addCalendarEvent({ title: eventTitle || '小手机的日程', beginMs: Date.now() + 3600000, endMs: Date.now() + 7200000 }))}>新建</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

@@ -26,6 +26,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import android.app.KeyguardManager;
+import android.app.NotificationManager;
+import android.os.PowerManager;
+import android.provider.CalendarContract;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -315,6 +319,33 @@ public class RealityBridgePlugin extends Plugin {
                     }
                 } catch (Exception ignored) { }
             }
+boolean screenOn = true;
+            boolean locked = false;
+            try {
+                PowerManager pmw = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                screenOn = pmw != null && pmw.isInteractive();
+                KeyguardManager kg = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+                locked = kg != null && kg.isKeyguardLocked();
+            } catch (Exception ignored) { }
+            out.put("screenOn", screenOn);
+            out.put("locked", locked);
+
+            String dnd = "all";
+            boolean dndAccess = false;
+            try {
+                NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    dndAccess = nm.isNotificationPolicyAccessGranted();
+                    int f = nm.getCurrentInterruptionFilter();
+                    if (f == NotificationManager.INTERRUPTION_FILTER_NONE) dnd = "none";
+                    else if (f == NotificationManager.INTERRUPTION_FILTER_PRIORITY) dnd = "priority";
+                    else if (f == NotificationManager.INTERRUPTION_FILTER_ALARMS) dnd = "alarms";
+                    else dnd = "all";
+                }
+            } catch (Exception ignored) { }
+            out.put("dnd", dnd);
+            out.put("dndAccess", dndAccess);
+
             out.put("apps", apps);
             call.resolve(out);
         } catch (Exception error) {
@@ -445,6 +476,61 @@ public class RealityBridgePlugin extends Plugin {
             call.resolve(r);
         } catch (Exception error) {
             call.reject("打不开使用情况设置", "SETTINGS_FAILED", error);
+        }
+    }
+
+@PluginMethod
+    public void setDnd(PluginCall call) {
+        Boolean on = call.getBoolean("on");
+        if (on == null) { call.reject("缺少 on", "INVALID_ARGS"); return; }
+        try {
+            NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) { call.reject("读不到通知服务", "NO_NOTIFY"); return; }
+            if (!nm.isNotificationPolicyAccessGranted()) { call.reject("还没给勿扰权限", "NO_DND_ACCESS"); return; }
+            nm.setInterruptionFilter(on ? NotificationManager.INTERRUPTION_FILTER_NONE : NotificationManager.INTERRUPTION_FILTER_ALL);
+            JSObject r = new JSObject();
+            r.put("on", on);
+            call.resolve(r);
+        } catch (Exception error) {
+            call.reject("勿扰没切换成功", "DND_FAILED", error);
+        }
+    }
+
+    @PluginMethod
+    public void openDndAccessSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject r = new JSObject();
+            r.put("opened", true);
+            call.resolve(r);
+        } catch (Exception error) {
+            call.reject("打不开勿扰设置", "SETTINGS_FAILED", error);
+        }
+    }
+
+    @PluginMethod
+    public void addCalendarEvent(PluginCall call) {
+        String title = call.getString("title", "小手机的日程");
+        Double beginMs = call.getDouble("beginMs");
+        Double endMs = call.getDouble("endMs");
+        long now = System.currentTimeMillis();
+        long start = beginMs == null ? now + 3600000L : beginMs.longValue();
+        long stop = endMs == null ? start + 3600000L : endMs.longValue();
+        try {
+            Intent intent = new Intent(Intent.ACTION_INSERT);
+            intent.setData(CalendarContract.Events.CONTENT_URI);
+            intent.putExtra(CalendarContract.Events.TITLE, title);
+            intent.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start);
+            intent.putExtra(CalendarContract.EXTRA_EVENT_END_TIME, stop);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject r = new JSObject();
+            r.put("opened", true);
+            call.resolve(r);
+        } catch (Exception error) {
+            call.reject("打不开日历", "CALENDAR_FAILED", error);
         }
     }
 }
