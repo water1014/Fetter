@@ -7,6 +7,8 @@
 
 export interface NaiImageConfig {
     token: string;
+    /** 官方 https://image.novelai.net；第三方中转填它的域名，后面会自动补 /ai/generate-image */
+    baseUrl: string;
     model: string;
     width: number;
     height: number;
@@ -58,6 +60,7 @@ export const NAI_SIZE_PRESETS: Array<{ label: string; width: number; height: num
 
 export const DEFAULT_NAI_CONFIG: NaiImageConfig = {
     token: '',
+    baseUrl: 'https://image.novelai.net',
     model: 'nai-diffusion-4-5-full',
     width: 832,
     height: 1216,
@@ -97,6 +100,14 @@ export function saveNaiConfig(config: NaiImageConfig): void {
 }
 
 export const NAI_ENDPOINT = 'https://image.novelai.net/ai/generate-image';
+
+export function resolveNaiEndpoint(baseUrl: string): string {
+    const raw = (baseUrl || '').trim();
+    if (!raw) return NAI_ENDPOINT;
+    const base = raw.replace(/\/+$/, '');
+    if (/\/ai\/generate-image$/.test(base)) return base;
+    return base + '/ai/generate-image';
+}
 
 export interface NaiGenerateOptions {
     signal?: AbortSignal;
@@ -148,7 +159,7 @@ export async function naiGenerateImage(prompt: string, config: NaiImageConfig, o
         };
     }
 
-    const response = await fetch(NAI_ENDPOINT, {
+    const response = await fetch(resolveNaiEndpoint(config.baseUrl), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

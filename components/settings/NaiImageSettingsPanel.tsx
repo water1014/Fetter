@@ -181,6 +181,11 @@ export default function NaiImageSettingsPanel() {
             </div>
 
             <div className={row}>
+                <span className={labelCls}>接口地址</span>
+                <input className={inputCls} value={config.baseUrl || ''} placeholder="https://image.novelai.net" onChange={e => patch({ baseUrl: e.target.value })} />
+            </div>
+
+            <div className={row}>
                 <span className={labelCls}>模型</span>
                 <select className={inputCls} value={config.model} onChange={e => patch({ model: e.target.value })}>
                     {NAI_MODELS.map(m => <option key={m} value={m}>{m}</option>)}
@@ -195,6 +200,7 @@ export default function NaiImageSettingsPanel() {
                 <span className="text-xs text-blue-500">{config.width}x{config.height} ›</span>
             </button>
 
+            <p className="text-[11px] text-slate-400 pt-1">用第三方中转就把接口地址改成它的，后面会自动补 /ai/generate-image；官方就留默认。</p>
             <p className="text-[11px] text-slate-400 pt-1">画室 App 里用的是同一份设置（sully.nai.config）。</p>
         </div>
     );
