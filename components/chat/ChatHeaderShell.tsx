@@ -235,14 +235,14 @@ const ChatHeaderShell: React.FC<ChatHeaderShellProps> = ({
                         : chromeStyle === 'floating'
                           ? `${reducedBlur ? 'bg-white/95' : 'bg-white/85 backdrop-blur-xl'} border-b border-white/70 shadow-sm`
                           : `${reducedBlur ? 'bg-white/95' : 'bg-white/80 backdrop-blur-xl'} border-b border-slate-200/60 shadow-sm`;
-    const headerBaseHeight = headerDensity === 'compact' ? '5rem' : headerDensity === 'airy' ? '7rem' : '6rem';
+    const headerBaseHeight = headerDensity === 'compact' ? '4.25rem' : headerDensity === 'airy' ? '6.25rem' : '5.25rem';
     // 两种对齐都用对称 py，让内容垂直居中（原标准布局只给 pb → 底贴、上方留白、整体不居中）。
     const headerDensityClass = headerDensity === 'compact' ? 'px-4 py-2' : headerDensity === 'airy' ? 'px-6 py-4' : 'px-5 py-3';
     // 顶栏背景自己铺到刘海下：paddingTop 让出 chrome-top（安全区 + SullyOS 状态栏 + 通话/见面横条），
     // 背景随 .sully-chat-header 一起从 y=0 延伸，刘海段就是顶栏自己的颜色，和其余 App 统一无缝。
     // minHeight 是地板不是固定高度——border-box 下 padding 在它之上叠加把元素撑高、不挤压内容（区别于固定 h-NN 会劈开）。
     // Chat / GroupChat 在 SELF_SAFE_AREA_APPS 名单里，外壳不再让位，这里加一次不会重复。
-    const headerSafeStyle: React.CSSProperties = { minHeight: headerBaseHeight, paddingTop: 'var(--chrome-top)' };
+    const headerSafeStyle: React.CSSProperties = { minHeight: headerBaseHeight, paddingTop: 'calc(var(--chrome-top) - 0.5rem)' };
     // 白框和装扮用 CSS 把顶栏染深时代码里没有条件可挂，只能渲染后实测；量不出来（图片、认不得的颜色）退回静态声明。
     // 只在输入变化时量一次，不跟消息或每帧走。
     const headerRef = useRef<HTMLDivElement>(null);
@@ -428,8 +428,8 @@ const ChatHeaderShell: React.FC<ChatHeaderShellProps> = ({
                     <div className="w-10" />
                 </div>
             ) : useCenteredLayout ? (
-                <div className="relative w-full min-h-[56px] flex items-end justify-center">
-                    <button onClick={onClose} className={`sully-chat-back absolute left-0 bottom-2 p-2 ${iconButtonClass}`}>
+                <div className="relative w-full min-h-[44px] flex items-end justify-center">
+                    <button onClick={onClose} className={`sully-chat-back absolute left-0 bottom-1 p-2 ${iconButtonClass}`}>
                         <CaretLeft className="w-5 h-5" weight="bold" />
                     </button>
 
@@ -442,11 +442,11 @@ const ChatHeaderShell: React.FC<ChatHeaderShellProps> = ({
                         {renderCenteredInfo()}
                     </div>
 
-                    {!hideTrigger && <button data-guide="generate" data-icon={triggerIcon} onClick={onTriggerAI} className={`sully-chat-trigger absolute right-0 bottom-2 p-2 ${actionButtonClass}`} title={triggerIcon === 'stop' ? '停止生成' : '触发 AI'}>
+                    {!hideTrigger && <button data-guide="generate" data-icon={triggerIcon} onClick={onTriggerAI} className={`sully-chat-trigger absolute right-0 bottom-1 p-2 ${actionButtonClass}`} title={triggerIcon === 'stop' ? '停止生成' : '触发 AI'}>
                         {triggerIconNode}
                     </button>}
                     {extraAction && (
-                        <button onClick={extraAction.onClick} className={`sully-chat-extra-action absolute right-10 bottom-2 p-2 ${iconButtonClass}`} title={extraAction.label} aria-label={extraAction.label}>
+                        <button onClick={extraAction.onClick} className={`sully-chat-extra-action absolute right-10 bottom-1 p-2 ${iconButtonClass}`} title={extraAction.label} aria-label={extraAction.label}>
                             {extraAction.icon}
                         </button>
                     )}
