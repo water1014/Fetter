@@ -1,0 +1,61 @@
+name: build-android
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web (capacitor mode)
+        run: npx vite build --mode capacitor
+
+      - name: Add Android platform
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+
+      - name: Sync native patches
+        run: |
+          node scripts/sync-native-app-name.mjs .
+          node scripts/sync-native-immersive.mjs .
+          node scripts/sync-native-system-alarm.mjs .
+          node scripts/sync-native-companion-video.mjs .
+          node scripts/sync-native-desktop-pet.mjs .
+
+      - name: Capacitor sync
+        run: npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fetter-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
