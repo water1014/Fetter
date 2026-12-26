@@ -51,6 +51,23 @@ const ImageStudioApp: React.FC = () => {
             const url = await naiGenerateImage(text, config, { signal: controller.signal, charId: activeCharacterId || undefined });
             setImage(url);
             setElapsed(Math.round((Date.now() - started) / 1000));
+
+            // 生图出来就自动进相册（挂当前角色名下），省得忘了点那个按钮
+            try {
+                const owner = activeCharacterId || 'studio';
+                const exist = await DB.findGalleryImageByUrl(owner, url);
+                if (!exist) {
+                    await DB.saveGalleryImage({
+                        id: 'studio_' + Date.now(),
+                        charId: owner,
+                        url,
+                        timestamp: Date.now(),
+                    });
+                }
+                setSavedTip('已自动存进相册');
+            } catch {
+                setSavedTip('');
+            }
         } catch (err: any) {
             setError(err?.message || String(err));
         } finally {
