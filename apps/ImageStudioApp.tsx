@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useOS } from '../context/OSContext';
+import { DB } from '../utils/db';
 import {
     NAI_MODELS,
     NAI_SAMPLERS,
@@ -14,7 +15,7 @@ const labelCls = 'text-[11px] text-slate-400 shrink-0 w-[64px]';
 const fieldCls = 'flex-1 min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-violet-300';
 
 const ImageStudioApp: React.FC = () => {
-    const { closeApp } = useOS();
+    const { closeApp, activeCharacterId } = useOS();
     const [config, setConfig] = useState<NaiImageConfig>(() => loadNaiConfig());
     const [showSettings, setShowSettings] = useState(false);
     const [prompt, setPrompt] = useState('');
@@ -22,6 +23,7 @@ const ImageStudioApp: React.FC = () => {
     const [error, setError] = useState('');
     const [image, setImage] = useState('');
     const [elapsed, setElapsed] = useState(0);
+    const [savedTip, setSavedTip] = useState('');
     const abortRef = useRef<AbortController | null>(null);
 
     useEffect(() => () => { abortRef.current?.abort(); }, []);
@@ -40,6 +42,7 @@ const ImageStudioApp: React.FC = () => {
         const text = prompt.trim();
         if (!text) { setError('先写 prompt。'); return; }
         setError('');
+        setSavedTip('');
         setBusy(true);
         const controller = new AbortController();
         abortRef.current = controller;
@@ -57,6 +60,21 @@ const ImageStudioApp: React.FC = () => {
     };
 
     const stop = () => { abortRef.current?.abort(); };
+
+    const saveToGallery = async () => {
+        if (!image) return;
+        try {
+            await DB.saveGalleryImage({
+                id: 'studio_' + Date.now(),
+                charId: activeCharacterId || 'studio',
+                url: image,
+                timestamp: Date.now(),
+            });
+            setSavedTip('已存进相册');
+        } catch (err: any) {
+            setSavedTip('存不进去：' + (err?.message || String(err)));
+        }
+    };
 
     return (
         <div className="h-full w-full bg-slate-50 flex flex-col font-light">
@@ -155,8 +173,13 @@ const ImageStudioApp: React.FC = () => {
                 {image && (
                     <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
                         <img src={image} alt="nai" className="w-full block" />
-                        <div className="px-3 py-2 text-[11px] text-slate-400">
-                            {config.width}×{config.height} · {config.steps} 步 · scale {config.scale}{elapsed ? ` · ${elapsed}s` : ''}
+                        <div className="px-3 py-2 flex items-center gap-2 text-[11px] text-slate-400">
+                            <span className="flex-1">{config.width}×{config.height} · {config.steps} 步 · scale {config.scale}{elapsed ? ` · ${elapsed}s` : ''}</span>
+                            {savedTip ? (
+                                <span className="text-emerald-500">{savedTip}</span>
+                            ) : (
+                                <button onClick={saveToGallery} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 active:scale-95">存相册</button>
+                            )}
                         </div>
                     </div>
                 )}
