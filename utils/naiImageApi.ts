@@ -21,8 +21,8 @@ export interface NaiImageConfig {
     /** 官方留默认就行；第三方填它的域名，尾部会自动补路径 */
     baseUrl: string;
     model: string;
-    /** 角色外貌，生图时自动拼在 prompt 最前面 */
-    characterLooks: string;
+    /** 每个角色的外貌，按 charId 分开存 */
+    charLooks: Record<string, string>;
     /** 正向预设词，生图时也会自动拼上 */
     positivePrompt: string;
     width: number;
@@ -78,7 +78,7 @@ export const DEFAULT_NAI_CONFIG: NaiImageConfig = {
     token: '',
     baseUrl: NAI_OFFICIAL_BASE,
     model: 'nai-diffusion-4-5-full',
-    characterLooks: '',
+    charLooks: {},
     positivePrompt: '',
     width: 832,
     height: 1216,
@@ -137,6 +137,13 @@ export function resolveOpenAiImageEndpoint(baseUrl: string): string {
     return base + '/v1/images/generations';
 }
 
+/** 取某个角色的外貌（按 charId 分开存）；没填就是空。 */
+export function looksFor(config: NaiImageConfig, charId?: string): string {
+    if (!charId) return '';
+    const looks = config.charLooks || {};
+    return (looks[charId] || '').trim();
+}
+
 /** 拼最终提示词：角色外貌 → 正向预设词 → 当场写的 prompt。 */
 export function composePrompt(looks: string, preset: string, prompt: string): string {
     return [looks, preset, prompt]
@@ -149,10 +156,12 @@ export interface NaiGenerateOptions {
     signal?: AbortSignal;
     /** 想固定的种子，不传就用 config 里的（0 = 随机） */
     seed?: number;
+    /** 这是哪个角色的图：拿这个角色的外貌拼进去 */
+    charId?: string;
 }
 
 export async function naiGenerateImage(prompt: string, config: NaiImageConfig, options: NaiGenerateOptions = {}): Promise<string> {
-    const input = composePrompt(config.characterLooks, config.positivePrompt, prompt);
+    const input = composePrompt(looksFor(config, options.charId), config.positivePrompt, prompt);
     if (!input) throw new Error('prompt 是空的');
     if (config.apiStyle === 'openai') return generateViaOpenAi(input, config, options);
 
