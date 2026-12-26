@@ -1,0 +1,34 @@
+name: Patch OpenCode Session Header
+
+on:
+  push:
+    paths:
+      - .github/workflows/patch-opencode-header.yml
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const file = 'utils/anthropicApi.ts';
+          const src = fs.readFileSync(file, 'utf8');
+          const from = '    if ((transport as FetchTransport).__sullyAnthropic) return transport(resource,init);';
+          const to = "    if ((transport as FetchTransport).__sullyAnthropic) {\n        const earlyUrl = typeof resource === 'string' ? resource : resource instanceof URL ? resource.href : resource.url;\n        return transport(resource, withOpenCodeSession(earlyUrl, init));\n    }";
+          if (src.includes(to)) { console.log('already patched'); }
+          else if (!src.includes(from)) { throw new Error('marker not found'); }
+          else { fs.writeFileSync(file, src.replace(from, to)); console.log('patched', file); }
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add utils/anthropicApi.ts
+          git commit -m "修：fetchLlm 提前返回分支也加 x-opencode-session" || echo "nothing to commit"
+          git push
