@@ -1,15 +1,28 @@
 /**
- * NovelAI（NAI）生图调用层。
- * POST https://image.novelai.net/ai/generate-image
- * Bearer token，回的是一个 zip，里面装着一张 png。
- * 这里自己解 zip（DecompressionStream），再把 png 转成 dataURL 交给调用方。
+ * 生图调用层：NovelAI（官方 / 第三方反代）和 OpenAI 兼容两种接口。
+ * - NovelAI：POST {base}/ai/generate-image，Bearer token，回一个 zip，里面装着一张 png。
+ * - OpenAI 兼容：POST {base}/v1/images/generations，回 b64_json 或图片链接。
+ * 这里自己解 zip（DecompressionStream），最后都转成 dataURL 交给调用方。
  */
 
+export type NaiApiStyle = 'novelai' | 'novelai-proxy' | 'openai';
+
+export const NAI_OFFICIAL_BASE = 'https://image.novelai.net';
+
+export const NAI_API_STYLES: Array<{ value: NaiApiStyle; label: string; description: string }> = [
+    { value: 'novelai', label: 'NovelAI 官方', description: '直连 image.novelai.net' },
+    { value: 'novelai-proxy', label: '第三方 / 反代', description: 'NovelAI 格式的中转，URL 填它的地址' },
+    { value: 'openai', label: 'OpenAI 兼容', description: '走 /v1/images/generations' },
+];
+
 export interface NaiImageConfig {
+    apiStyle: NaiApiStyle;
     token: string;
-    /** 官方 https://image.novelai.net；第三方中转填它的域名，后面会自动补 /ai/generate-image */
+    /** 官方留默认就行；第三方填它的域名，尾部会自动补路径 */
     baseUrl: string;
     model: string;
+    /** 正向预设词，每次生成都会自动拼在最前面 */
+    positivePrompt: string;
     width: number;
     height: number;
     steps: number;
@@ -59,9 +72,11 @@ export const NAI_SIZE_PRESETS: Array<{ label: string; width: number; height: num
 ];
 
 export const DEFAULT_NAI_CONFIG: NaiImageConfig = {
+    apiStyle: 'novelai',
     token: '',
-    baseUrl: 'https://image.novelai.net',
+    baseUrl: NAI_OFFICIAL_BASE,
     model: 'nai-diffusion-4-5-full',
+    positivePrompt: '',
     width: 832,
     height: 1216,
     steps: 28,
@@ -101,12 +116,28 @@ export function saveNaiConfig(config: NaiImageConfig): void {
 
 export const NAI_ENDPOINT = 'https://image.novelai.net/ai/generate-image';
 
+/** 把 baseUrl 补成完整的 NovelAI 生成地址；空的就当官方。 */
 export function resolveNaiEndpoint(baseUrl: string): string {
     const raw = (baseUrl || '').trim();
     if (!raw) return NAI_ENDPOINT;
     const base = raw.replace(/\/+$/, '');
     if (/\/ai\/generate-image$/.test(base)) return base;
     return base + '/ai/generate-image';
+}
+
+/** 把 baseUrl 补成完整的 OpenAI 兼容图片地址。 */
+export function resolveOpenAiImageEndpoint(baseUrl: string): string {
+    const raw = (baseUrl || '').trim() || 'https://api.openai.com';
+    const base = raw.replace(/\/+$/, '');
+    if (/\/images\/generations$/.test(base)) return base;
+    if (/\/v\d+$/.test(base)) return base + '/images/generations';
+    return base + '/v1/images/generations';
+}
+
+function composePrompt(prompt: string, preset: string): string {
+    const head = (preset || '').trim().replace(/,+$/, '');
+    const body = (prompt || '').trim();
+    return [head, body].filter(Boolean).join(', ');
 }
 
 export interface NaiGenerateOptions {
@@ -116,10 +147,12 @@ export interface NaiGenerateOptions {
 }
 
 export async function naiGenerateImage(prompt: string, config: NaiImageConfig, options: NaiGenerateOptions = {}): Promise<string> {
-    const token = config.token.trim();
-    if (!token) throw new Error('NAI token 还没填');
-    const input = prompt.trim();
+    const input = composePrompt(prompt, config.positivePrompt);
     if (!input) throw new Error('prompt 是空的');
+    if (config.apiStyle === 'openai') return generateViaOpenAi(input, config, options);
+
+    const token = config.token.trim();
+    if (!token) throw new Error('Key 还没填');
 
     const negative = config.negativePrompt || '';
     const pickedSeed = options.seed && options.seed > 0
@@ -176,8 +209,68 @@ export async function naiGenerateImage(prompt: string, config: NaiImageConfig, o
     }
 
     const buffer = await response.arrayBuffer();
+    // 有的中转不包 zip，直接回 png 字节
+    const head = new Uint8Array(buffer.slice(0, 4));
+    if (head[0] === 0x89 && head[1] === 0x50) return pngToDataUrl(new Uint8Array(buffer));
     const png = await extractFirstPngFromZip(buffer);
     return pngToDataUrl(png);
+}
+
+async function generateViaOpenAi(prompt: string, config: NaiImageConfig, options: NaiGenerateOptions): Promise<string> {
+    const token = config.token.trim();
+    if (!token) throw new Error('Key 还没填');
+    const model = (config.model || '').trim();
+    if (!model) throw new Error('模型还没填');
+
+    const payload: Record<string, any> = {
+        model,
+        prompt,
+        n: 1,
+        size: `${Math.round(config.width)}x${Math.round(config.height)}`,
+        response_format: 'b64_json',
+    };
+    const negative = (config.negativePrompt || '').trim();
+    if (negative) payload.negative_prompt = negative;
+    if (config.seed > 0 || (options.seed && options.seed > 0)) payload.seed = options.seed && options.seed > 0 ? Math.floor(options.seed) : Math.floor(config.seed);
+
+    const response = await fetch(resolveOpenAiImageEndpoint(config.baseUrl), {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+        signal: options.signal,
+    });
+
+    if (!response.ok) {
+        let detail = '';
+        try { detail = (await response.text()).slice(0, 300); } catch { /* ignore */ }
+        throw new Error(`生图返回了 ${response.status}${detail ? `：${detail}` : ''}`);
+    }
+
+    const json: any = await response.json();
+    const item = Array.isArray(json?.data) ? json.data[0] : json?.data;
+    if (item && typeof item.b64_json === 'string' && item.b64_json) {
+        return `data:image/png;base64,${item.b64_json}`;
+    }
+    const link = (item && typeof item.url === 'string' && item.url)
+        || (Array.isArray(json?.images) && typeof json.images[0] === 'string' ? json.images[0] : '');
+    if (link) {
+        const img = await fetch(link);
+        if (!img.ok) throw new Error(`图下载失败 ${img.status}`);
+        return await blobToDataUrl(await img.blob());
+    }
+    throw new Error('返回里没找到图片');
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('图片读不出来'));
+        reader.readAsDataURL(blob);
+    });
 }
 
 /** 从 zip 里把第一张 png 掏出来（NAI 的 response 就是这么个包）。 */
