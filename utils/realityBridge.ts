@@ -12,6 +12,10 @@ export interface RealitySnapshot {
     network: 'wifi' | 'cellular' | 'other' | 'none';
     hasUsageAccess: boolean;
     apps: Array<{ package: string; label: string; minutes: number }>;
+    screenOn: boolean;
+    locked: boolean;
+    dnd: 'all' | 'priority' | 'alarms' | 'none' | 'unknown';
+    dndAccess: boolean;
 }
 
 export interface RealityBridgePlugin {
@@ -22,6 +26,9 @@ export interface RealityBridgePlugin {
     setBrightness(options: { level: number }): Promise<{ level: number }>;
     setVolume(options: { level: number }): Promise<{ level: number; max: number }>;
     setTorch(options: { on: boolean }): Promise<{ on: boolean }>;
+    setDnd(options: { on: boolean }): Promise<{ on: boolean }>;
+    openDndAccessSettings(): Promise<{ opened: boolean }>;
+    addCalendarEvent(options: { title: string; beginMs?: number; endMs?: number }): Promise<{ opened: boolean }>;
     setAlarm(options: { hour: number; minute: number; message?: string }): Promise<{ set: boolean }>;
     setTimer(options: { seconds: number; message?: string }): Promise<{ set: boolean }>;
     media(options: { action: 'play' | 'pause' | 'next' | 'prev' }): Promise<{ ok: boolean }>;
