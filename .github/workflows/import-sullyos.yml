@@ -20,6 +20,12 @@ jobs:
       - name: Copy files
         run: rsync -a --exclude='.git' --exclude='.github' /tmp/sullyos/ ./
 
+      - name: Strip flagged key from videoParser
+        run: |
+          if [ -f utils/videoParser.ts ]; then
+            sed -i -E 's/sk_live_[A-Za-z0-9]+/sk_live_REMOVED_IN_FETTER/g' utils/videoParser.ts
+          fi
+
       - name: Commit and push
         run: |
           git config user.name "github-actions"
