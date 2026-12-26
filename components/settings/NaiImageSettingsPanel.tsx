@@ -112,6 +112,12 @@ export default function NaiImageSettingsPanel() {
                 </div>
 
                 <div>
+                    <div className={`${labelCls} w-auto pb-1`}>角色外貌</div>
+                    <textarea className={inputCls + ' w-full'} rows={3} placeholder="1girl, long black hair, red eyes, ..." value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />
+                    <p className="text-[11px] text-slate-400 pt-1">生图时会自动拼在最前面，不用每次重打头发、眼睛那些。</p>
+                </div>
+
+                <div>
                     <div className={`${labelCls} w-auto pb-1`}>正向预设词</div>
                     <textarea className={inputCls + ' w-full'} rows={4} placeholder="每次生成都会自动拼在最前面" value={config.positivePrompt} onChange={e => patch({ positivePrompt: e.target.value })} />
                 </div>

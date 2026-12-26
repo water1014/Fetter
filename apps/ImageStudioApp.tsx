@@ -123,6 +123,10 @@ const ImageStudioApp: React.FC = () => {
                             <span className={labelCls + ' pt-1.5'}>负面词</span>
                             <textarea className={fieldCls} rows={3} value={config.negativePrompt} onChange={e => patch({ negativePrompt: e.target.value })} />
                         </div>
+                        <div className="flex items-start gap-2">
+                            <span className={labelCls + ' pt-1.5'}>外貌</span>
+                            <textarea className={fieldCls} rows={3} placeholder="1girl, long black hair, ..." value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />
+                        </div>
                         <div className="flex items-center gap-2">
                             <span className={labelCls}>种子</span>
                             <input className={fieldCls} type="number" value={config.seed} onChange={e => patch({ seed: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
