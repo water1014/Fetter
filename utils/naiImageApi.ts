@@ -21,6 +21,10 @@ export interface NaiImageConfig {
     smDyn: boolean;
     qualityToggle: boolean;
     ucPreset: number;
+    noiseSchedule: string;
+    varietyBoost: boolean;
+    dynamicThresholding: boolean;
+    undesiredStrength: number;
 }
 
 const STORAGE_KEY = 'sully.nai.config';
@@ -67,6 +71,10 @@ export const DEFAULT_NAI_CONFIG: NaiImageConfig = {
     smDyn: false,
     qualityToggle: true,
     ucPreset: 0,
+    noiseSchedule: 'karras',
+    varietyBoost: false,
+    dynamicThresholding: false,
+    undesiredStrength: 1,
 };
 
 export function loadNaiConfig(): NaiImageConfig {
@@ -123,7 +131,7 @@ export async function naiGenerateImage(prompt: string, config: NaiImageConfig, o
         cfg_rescale: config.cfgRescale,
         negative_prompt: negative,
         seed: pickedSeed,
-        noise_schedule: 'native',
+        noise_schedule: config.noiseSchedule || 'karras',
     };
 
     // v4 / v4.5 的模型要把主体描述也装进 v4_prompt；v3 不需要
