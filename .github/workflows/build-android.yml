@@ -1,5 +1,5 @@
 name: build-android
-# 触发点：修 renderApp switch + 屏蔽版本来历提醒后重新打包
+# 触发点：修好 fetchLlm 的 x-opencode-session（OpenCode Go 接入）
 
 on:
   push:
