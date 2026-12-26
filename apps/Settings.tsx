@@ -19,6 +19,7 @@ import '../components/settings/amsgSettings.css';
 import { settingsShortcutSection } from '../utils/floatingSettings';
 import { FloatingSettingsContext, requestSettingsFocus, useSettingsFocus } from '../utils/settingsNavigation';
 import ApiSlotEditor from '../components/settings/ApiSlotEditor';
+import NaiImageSettingsPanel from '../components/settings/NaiImageSettingsPanel';
 import VoiceProviderCards from '../components/settings/VoiceProviderCards';
 import VoicePromptEditor from '../components/settings/VoicePromptEditor';
 import DialogueApiFields from '../components/settings/DialogueApiFields';
@@ -840,7 +841,7 @@ const Settings: React.FC = () => {
   const [exportUserScope, setExportUserScope] = useState<'current' | 'all'>('current');
   // 卡片内页签：备份默认打开已在用的那一侧
   const [backupTab, setBackupTab] = useState<'local' | 'cloud'>(() => cloudBackupConfig.enabled ? 'cloud' : 'local');
-  const [apiTab, setApiTab] = useState<'chat' | 'vision' | 'video' | 'decision' | 'logs'>(entry === 'vision' || entry === 'video' ? entry : 'chat');
+  const [apiTab, setApiTab] = useState<'chat' | 'vision' | 'video' | 'decision' | 'logs' | 'image'>(entry === 'vision' || entry === 'video' ? entry : 'chat');
   const [videoFocus, setVideoFocus] = useState<CompanionVideoProvider>();
   const [voiceFocus, setVoiceFocus] = useState<{ provider?: TtsProvider }>();
   // 语音转文字列表里豆包那一行的「配置」展开没有（豆包的 Key 单独填，其余几家沿用角色语音引擎里的 Key）
@@ -2673,7 +2674,7 @@ const Settings: React.FC = () => {
             onFocusRequest={detail => setApiTab(detail === 'logs' ? 'logs' : 'chat')}
         >
             <SettingsTabs prefix="settings-api" label="API 类型" selected={apiTab} onSelect={setApiTab}
-                tabs={[{ id: 'chat', label: '对话' }, { id: 'vision', label: '识图' }, { id: 'video', label: '视频理解' }, { id: 'decision', label: '决策模型' }, { id: 'logs', label: 'API 调用记录' }]}>
+                tabs={[{ id: 'chat', label: '对话' }, { id: 'vision', label: '识图' }, { id: 'video', label: '视频理解' }, { id: 'decision', label: '决策模型' }, { id: 'logs', label: 'API 调用记录' }, { id: 'image', label: '生图' }]}>
             {apiTab === 'chat' ? (
               <div className="api-connection-compact">
                 <ApiSlotEditor
@@ -2699,7 +2700,7 @@ const Settings: React.FC = () => {
                 </p>
               </div>
             ) : apiTab === 'video' ? <div data-companion-video><CompanionVideoSettings key={videoFocus} initialProvider={videoFocus} api={apiConfig}
-              saveVideoApi={config => updateApiConfig(videoProfilePatch(apiConfig, config))}/></div> : apiTab === 'decision' ? <DecisionModelSettings /> : apiTab === 'logs' ? <ApiCallLogModal embedded isOpen onClose={() => setApiTab('chat')} /> : (
+              saveVideoApi={config => updateApiConfig(videoProfilePatch(apiConfig, config))}/></div> : apiTab === 'decision' ? <DecisionModelSettings /> : apiTab === 'logs' ? <ApiCallLogModal embedded isOpen onClose={() => setApiTab('chat')} /> : apiTab === 'image' ? <NaiImageSettingsPanel /> : (
               <div data-vision-settings className="api-connection-compact">
                 <div className="flex items-center justify-between gap-3">
                     <div>
