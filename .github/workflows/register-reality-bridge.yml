@@ -1,0 +1,69 @@
+name: Register Reality Bridge App
+
+on:
+  push:
+    paths:
+      - .github/workflows/register-reality-bridge.yml
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch app registry
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          function replaceOnce(file, from, to) {
+            const src = fs.readFileSync(file, 'utf8');
+            if (src.includes(to)) { console.log('already patched:', file); return; }
+            if (!src.includes(from)) { throw new Error('marker not found in ' + file + ' :: ' + from.slice(0, 50)); }
+            fs.writeFileSync(file, src.replace(from, to));
+            console.log('patched', file);
+          }
+
+          {
+            const file = 'types.ts';
+            let s = fs.readFileSync(file, 'utf8');
+            if (!s.includes("RealityBridge = 'reality_bridge'")) {
+              const i = s.indexOf('export interface SystemLogContext {');
+              if (i < 0) throw new Error('SystemLogContext not found');
+              const j = s.lastIndexOf('}', i);
+              s = s.slice(0, j) + "  RealityBridge = 'reality_bridge', // 现实桥 — 控机权限桥\n" + s.slice(j);
+              fs.writeFileSync(file, s);
+              console.log('patched', file);
+            }
+          }
+
+          replaceOnce(
+            'constants.tsx',
+            '  ImageStudio: ({ className }) => <Palette className={className} weight="regular" />,',
+            '  ImageStudio: ({ className }) => <Palette className={className} weight="regular" />,\n  RealityBridge: ({ className }) => <Plugs className={className} weight="regular" />,'
+          );
+          replaceOnce(
+            'constants.tsx',
+            "{ id: AppID.ImageStudio, name: '画室', icon: 'ImageStudio', color: 'violet' },\n];",
+            "{ id: AppID.ImageStudio, name: '画室', icon: 'ImageStudio', color: 'violet' },\n  { id: AppID.RealityBridge, name: '现实桥', icon: 'RealityBridge', color: 'slate' },\n];"
+          );
+
+          replaceOnce(
+            'components/PhoneShell.tsx',
+            "const ImageStudioApp = lazyApp(() => import('../apps/ImageStudioApp'));",
+            "const ImageStudioApp = lazyApp(() => import('../apps/ImageStudioApp'));\nconst RealityBridgeApp = lazyApp(() => import('../apps/RealityBridgeApp'));"
+          );
+          replaceOnce(
+            'components/PhoneShell.tsx',
+            '[AppID.ImageStudio]: ImageStudioApp,',
+            '[AppID.ImageStudio]: ImageStudioApp, [AppID.RealityBridge]: RealityBridgeApp,'
+          );
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add types.ts constants.tsx components/PhoneShell.tsx
+          git commit -m "注册现实桥（RealityBridge）：types / constants / PhoneShell 路由" || echo "nothing to commit"
+          git push
