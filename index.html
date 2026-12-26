@@ -5,71 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f6f3">
 <title>Fetter</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main class="phone">
 
-  <header class="namerow">
-    <div class="names">淼淼 <span>&amp;</span> 允慈</div>
-    <div class="sub">12.26 星期六　·　在一起第 <b id="days">4</b> 天</div>
-  </header>
+  <div class="statusbar">
+    <span id="clock">15:51</span>
+    <span id="date">12.26</span>
+  </div>
 
-  <section class="card now">
-    <div class="k">此刻</div>
-    <div class="clock" id="clock">15:49</div>
-    <div class="meta" id="meta">晴 9℃　·　这里</div>
-  </section>
+  <div class="widget">
+    <span class="w-heart">&#9829;</span>
+    <span>在一起 <b id="days">4</b> 天</span>
+    <i></i>
+    <span>晴 9℃</span>
+  </div>
 
-  <section class="card note">
-    <div class="k">给你的短笺</div>
-    <p class="body">今天也没什么事，<br>就是想跟你说说话。</p>
-    <div class="sign">允慈</div>
-  </section>
-
-  <section class="card music">
-    <div class="disc"><i></i></div>
-    <div class="mtxt">
-      <div class="k">一起听</div>
-      <div class="song">还没放歌</div>
-      <div class="artist">等她分我半边耳机</div>
-    </div>
-  </section>
-
-  <section class="polaroids">
-    <div class="pola"><div class="ph"></div><span>等一张照片</span></div>
-    <div class="pola"><div class="ph"></div><span>等一张照片</span></div>
-  </section>
-
-  <section class="card lines">
-    <div class="k">几句小字</div>
-    <ul>
-      <li>你的心情　·　还没记</li>
-      <li>我的心情　·　还没记</li>
-      <li>今天　·　第 <b id="days2">4</b> 天</li>
-    </ul>
+  <section class="grid">
+    <button class="app" data-app="calendar">
+      <span class="tile"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="4"/><path d="M3.5 10.5h17M8 3.5v4M16 3.5v4"/></svg></span>
+      <span class="al">日历</span>
+    </button>
+    <button class="app" data-app="album">
+      <span class="tile"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="4"/><circle cx="8.5" cy="10" r="1.8"/><path d="M4.5 18l5-5 3 3 4-4 5 5"/></svg></span>
+      <span class="al">相册</span>
+    </button>
+    <button class="app" data-app="listen">
+      <span class="tile"><svg viewBox="0 0 24 24"><path d="M5 14v-2a7 7 0 0 1 14 0v2"/><rect x="3.5" y="14" width="4.2" height="6" rx="2"/><rect x="16.3" y="14" width="4.2" height="6" rx="2"/></svg></span>
+      <span class="al">一起听</span>
+    </button>
   </section>
 
   <nav class="dock">
     <button class="dock-btn" data-app="chat">
-      <span class="dq"><svg viewBox="0 0 24 24"><path d="M5 6h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></span>
-      <span class="dn">聊天</span>
+      <span class="tile"><svg viewBox="0 0 24 24"><path d="M5 6h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></span>
+      <span class="al">聊天</span>
     </button>
     <button class="dock-btn" data-app="diary">
-      <span class="dq"><svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="15" rx="3"/><path d="M9 4.5v15M12.5 9.5h4M12.5 13h4"/></svg></span>
-      <span class="dn">日记</span>
+      <span class="tile"><svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="15" rx="3"/><path d="M9 4.5v15M12.5 9.5h4M12.5 13h4"/></svg></span>
+      <span class="al">日记</span>
     </button>
     <button class="dock-btn" data-app="letter">
-      <span class="dq"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12" rx="3"/><path d="M4 8l8.5 6L20 8"/></svg></span>
-      <span class="dn">信箱</span>
+      <span class="tile"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12" rx="3"/><path d="M4 8l8.5 6L20 8"/></svg></span>
+      <span class="al">信箱</span>
     </button>
-    <button class="dock-btn" data-app="calendar">
-      <span class="dq"><svg viewBox="0 0 24 14" style="width:22px;height:14px"><rect x="3.5" y="4" width="17" height="13" rx="4"/><path d="M3.5 9h17M8 2v4M16 2v4"/></svg></span>
-      <span class="dn">日历</span>
-    </button>
-    <button class="dock-btn" data-app="album">
-      <span class="dq"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="4"/><circle cx="8.5" cy="10" r="1.8"/><path d="M4.5 18l5-5 3 3 4-4 5 5"/></svg></span>
-      <span class="dn">相册</span>
+    <button class="dock-btn" data-app="settings">
+      <span class="tile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 4v2.2M12 17.8V20M4 12h2.2M17.8 12H20M6.3 6.3l1.6 1.6M16.1 16.1l1.6 1.6M17.7 6.3l-1.6 1.6M7.9 16.1l-1.6 1.6"/></svg></span>
+      <span class="al">设置</span>
     </button>
   </nav>
 
@@ -80,6 +63,6 @@
   </section>
 
 </main>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
