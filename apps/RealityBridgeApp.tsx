@@ -2,19 +2,55 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useOS } from '../context/OSContext';
 import { isRealityBridgeAvailable, realityBridge, type RealityBridgeStatus, type RealitySnapshot } from '../utils/realityBridge';
 
+const TOGGLE_KEY = 'sully.reality.toggles.v1';
+
+type Toggles = Record<string, boolean>;
+const DEFAULT_TOGGLES: Toggles = {
+    'sense.on': true, 'sense.battery': true, 'sense.network': true, 'sense.apps': true,
+    'act.on': false, 'act.torch': true, 'act.volume': true, 'act.brightness': true,
+    'act.app': true, 'act.url': true, 'act.alarm': true, 'act.timer': true, 'act.media': true,
+};
+
+function loadToggles(): Toggles {
+    try {
+        const raw = localStorage.getItem(TOGGLE_KEY);
+        return { ...DEFAULT_TOGGLES, ...(raw ? JSON.parse(raw) : {}) };
+    } catch { return { ...DEFAULT_TOGGLES }; }
+}
+
+const chip = 'text-[11px] px-2 py-[2px] rounded-full bg-[#e8f8ec] text-[#2fa84f]';
+const chipOff = 'text-[11px] px-2 py-[2px] rounded-full bg-slate-100 text-slate-400';
+const cardCls = 'bg-white rounded-[22px] shadow-[0_1px_3px_rgba(15,23,42,0.06)] overflow-hidden';
+const sectionLabel = 'text-[13px] text-slate-400 font-medium px-1 pt-3 pb-1';
 const numCls = 'w-[70px] rounded-xl border border-slate-200 px-2 py-1 text-xs text-slate-700 outline-none focus:border-violet-300';
 const inputCls = 'w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-violet-300';
 const btn = 'px-3 py-1.5 rounded-full text-xs bg-white border border-slate-200 text-slate-600 active:scale-95';
-const card = 'bg-white rounded-2xl p-4 space-y-2 shadow-sm';
-const head = 'text-xs text-slate-500';
+const pillBtn = 'px-3.5 py-1.5 rounded-full text-[12px] bg-white border border-slate-200 text-slate-600 active:scale-95';
 
 const netLabel = (n?: string) => n === 'wifi' ? 'Wi-Fi' : n === 'cellular' ? '移动网络' : n === 'other' ? '其它网络' : '没有网络';
 
+const Toggle: React.FC<{ on: boolean; onChange: (v: boolean) => void; disabled?: boolean }> = ({ on, onChange, disabled }) => (
+    <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onChange(!on)}
+        className={`w-[46px] h-[26px] rounded-full shrink-0 transition-colors ${on ? 'bg-[#34c759]' : 'bg-slate-200'} ${disabled ? 'opacity-40' : ''}`}
+    >
+        <span className={`block w-[22px] h-[22px] rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[22px]' : 'translate-x-[2px]'}`} />
+    </button>
+);
+
+const IconBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <div className="w-10 h-10 rounded-[14px] bg-[#f1ecff] text-[#7c5cff] flex items-center justify-center text-[15px] shrink-0">{children}</div>
+);
+
 const RealityBridgeApp: React.FC = () => {
     const { closeApp } = useOS();
+    const [tab, setTab] = useState<'bridge' | 'sense' | 'act' | 'gesture'>('bridge');
     const [status, setStatus] = useState<RealityBridgeStatus | null>(null);
     const [snap, setSnap] = useState<RealitySnapshot | null>(null);
     const [error, setError] = useState('');
+    const [toggles, setToggles] = useState<Toggles>(() => loadToggles());
     const [brightness, setBrightness] = useState(60);
     const [volume, setVolume] = useState(50);
     const [torchOn, setTorchOn] = useState(false);
@@ -32,6 +68,17 @@ const RealityBridgeApp: React.FC = () => {
     const [swY2, setSwY2] = useState(600);
 
     const available = isRealityBridgeAvailable();
+    const connected = !!status?.accessibilityConnected;
+    const senseOn = !!toggles['sense.on'];
+    const actOn = !!toggles['act.on'];
+
+    const setToggle = (key: string, value: boolean) => {
+        setToggles(prev => {
+            const next = { ...prev, [key]: value };
+            try { localStorage.setItem(TOGGLE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+            return next;
+        });
+    };
 
     const refresh = useCallback(async () => {
         if (!available) { setError('现实桥要装成 APK 才连得上。'); return; }
@@ -53,140 +100,315 @@ const RealityBridgeApp: React.FC = () => {
         catch (e: any) { setError(e?.message || String(e)); }
     };
 
-    const summary = snap
-        ? [
-            snap.batteryPercent >= 0 ? `电量 ${snap.batteryPercent}%${snap.charging ? '，正在充电' : ''}` : '',
-            `在用${netLabel(snap.network)}`,
-            snap.apps && snap.apps.length
-                ? `今天用得最多：${snap.apps.map(a => `${a.label} ${a.minutes} 分钟`).join('、')}`
-                : (snap.hasUsageAccess ? '今天还没记到使用时长' : '没给「使用情况访问」权限，读不到在看什么'),
-        ].filter(Boolean).join('，')
-        : '';
+    const canAct = (key: string) => actOn && !!toggles[key];
 
     return (
-        <div className="h-full w-full bg-slate-50 flex flex-col font-light">
-            <div className="bg-white/70 backdrop-blur-md border-b border-white/40 shrink-0" style={{ paddingTop: 'var(--chrome-top)' }}>
-                <div className="flex items-center px-4 py-3">
-                    <button onClick={() => closeApp()} className="p-2 -ml-2 rounded-full hover:bg-black/5 active:scale-90 transition-transform">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-slate-600">
+        <div className="h-full w-full flex flex-col bg-gradient-to-b from-[#fbfbfd] to-[#f0f0f5]">
+            <div className="shrink-0" style={{ paddingTop: 'var(--chrome-top)' }}>
+                <div className="flex items-center justify-between px-5 pt-2">
+                    <button onClick={() => closeApp()} className="w-11 h-11 rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.08)] flex items-center justify-center active:scale-95">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-800">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
                         </svg>
                     </button>
-                    <h1 className="text-xl font-medium text-slate-700 tracking-wide flex-1">现实桥</h1>
-                    <button onClick={() => void refresh()} className="px-3 py-1.5 rounded-full text-xs bg-slate-100 text-slate-600 active:scale-95">
-                        刷新
+                    <button onClick={() => void refresh()} className="w-11 h-11 rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.08)] flex items-center justify-center active:scale-95">
+                        <span className="text-[11px] text-slate-600">刷新</span>
                     </button>
                 </div>
+                <h1 className="px-5 pt-2 pb-1 text-[34px] leading-tight font-bold text-slate-900 tracking-tight">现实桥</h1>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
-                <div className={card}>
-                    <div className={head}>
-                        无障碍：{status?.accessibilityConnected ? '已连接' : status?.accessibilityEnabled ? '已开未连接' : '未开'}
+            <div className="flex-1 overflow-y-auto pb-8">
+                <div className="grid grid-cols-3 gap-2 px-4 pt-2">
+                    <div className="bg-white rounded-[20px] px-3 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <div className="text-[11px] text-slate-400">无障碍</div>
+                        <div className={`text-[17px] font-bold mt-1 ${connected ? 'text-[#2fa84f]' : 'text-slate-500'}`}>{connected ? '已连接' : status?.accessibilityEnabled ? '已开' : '未开'}</div>
                     </div>
-                    <button onClick={() => guard(() => realityBridge.openAccessibilitySettings())} className={btn}>
-                        去开无障碍
-                    </button>
-                    <div className="text-[11px] text-slate-400">开了无障碍，点击、滑动、返回、读屏那几样才用得动。</div>
+                    <div className="bg-white rounded-[20px] px-3 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <div className="text-[11px] text-slate-400">电量</div>
+                        <div className="text-[17px] font-bold text-slate-900 mt-1">{snap && snap.batteryPercent >= 0 ? `${snap.batteryPercent}%` : '—'}</div>
+                    </div>
+                    <div className="bg-white rounded-[20px] px-3 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <div className="text-[11px] text-slate-400">使用权限</div>
+                        <div className={`text-[17px] font-bold mt-1 ${snap?.hasUsageAccess ? 'text-slate-900' : 'text-slate-400'}`}>{snap?.hasUsageAccess ? '已开' : '未开'}</div>
+                    </div>
                 </div>
 
-                <div className={card}>
-                    <div className={head}>感知 · 手机现在什么样</div>
-                    <div className="text-[12px] text-slate-600 leading-relaxed">{summary || '还没读到，点刷新试试。'}</div>
-                    {snap && !snap.hasUsageAccess ? (
-                        <button onClick={() => guard(() => realityBridge.openUsageAccessSettings())} className={btn}>
-                            去给「使用情况访问」权限
+                <div className="flex gap-1.5 px-4 pt-3 overflow-x-auto">
+                    {([['bridge', '本机安卓桥'], ['sense', '感知'], ['act', '操作设备'], ['gesture', '手势']] as const).map(([id, label]) => (
+                        <button
+                            key={id}
+                            onClick={() => setTab(id)}
+                            className={`shrink-0 px-4 py-2 rounded-full text-[13px] ${tab === id ? 'bg-white text-slate-900 font-semibold shadow-[0_1px_4px_rgba(15,23,42,0.08)]' : 'text-slate-400'}`}
+                        >
+                            {label}
                         </button>
-                    ) : null}
-                    <div className="text-[11px] text-slate-400">这段就是角色能看到的手机现状（电量、网络、今天在用什么）。</div>
+                    ))}
                 </div>
 
-                <div className={card}>
-                    <div className={head}>操作设备</div>
-                    <div className="flex flex-wrap gap-2">
-                        <button className={btn} onClick={() => guard(async () => {
-                            const next = !torchOn;
-                            await realityBridge.setTorch({ on: next });
-                            setTorchOn(next);
-                        })}>{torchOn ? '关手电筒' : '开手电筒'}</button>
-                        <button className={btn} onClick={() => guard(() => realityBridge.media({ action: 'pause' }))}>暂停音乐</button>
-                        <button className={btn} onClick={() => guard(() => realityBridge.media({ action: 'play' }))}>继续</button>
-                        <button className={btn} onClick={() => guard(() => realityBridge.media({ action: 'prev' }))}>上一首</button>
-                        <button className={btn} onClick={() => guard(() => realityBridge.media({ action: 'next' }))}>下一首</button>
-                    </div>
+                {tab === 'bridge' ? (
+                    <div className="px-4 pt-4 space-y-3">
+                        <p className="text-[13px] leading-relaxed text-slate-500">
+                            你的安卓小手机自带一套原生能力，不经过云端、数据不出本机。下面每一项都是「先读状态 / 再动手」的组合，开关在「感知」「操作设备」里，这里只负责让你看清现状。
+                        </p>
 
-                    <div className="pt-2">
-                        <div className={head}>亮度 {brightness}%</div>
-                        <input type="range" min={1} max={100} value={brightness} onChange={e => setBrightness(Number(e.target.value))} className="w-full" />
-                        <button className={btn} onClick={() => guard(() => realityBridge.setBrightness({ level: brightness }))}>应用亮度</button>
-                    </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="bg-white rounded-[24px] p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+                                <div className="flex items-start justify-between">
+                                    <IconBox>📱</IconBox>
+                                    <span className={`text-[11px] px-2 py-[2px] rounded-full ${connected ? 'bg-[#f1ecff] text-[#7c5cff]' : 'bg-slate-100 text-slate-400'}`}>{connected ? '已接通' : '未接通'}</span>
+                                </div>
+                                <div className="text-[15px] font-bold text-slate-900 mt-3">感知 · 角色能看见什么</div>
+                                <div className="text-[12px] text-slate-400 leading-snug mt-1">
+                                    {senseOn ? `引擎运行中 · 无障碍${connected ? '已开' : '未开'}` : '感知已关闭'}
+                                </div>
+                                <div className="flex items-end justify-between mt-2">
+                                    <div className="text-[12px] text-slate-500 leading-relaxed">电量 / 网络 / 今日使用</div>
+                                    <button onClick={() => setTab('sense')} className="text-[12px] text-[#7c5cff] font-semibold shrink-0">去设置 →</button>
+                                </div>
+                            </div>
 
-                    <div className="pt-2">
-                        <div className={head}>音量 {volume}%</div>
-                        <input type="range" min={0} max={100} value={volume} onChange={e => setVolume(Number(e.target.value))} className="w-full" />
-                        <button className={btn} onClick={() => guard(() => realityBridge.setVolume({ level: volume }))}>应用音量</button>
-                    </div>
-
-                    <div className="pt-2 space-y-1">
-                        <div className={head}>打开应用（包名）</div>
-                        <input value={pkg} onChange={e => setPkg(e.target.value)} placeholder="com.tencent.mm" className={inputCls} />
-                        <button className={btn} onClick={() => guard(() => realityBridge.openApp({ package: pkg }))}>打开</button>
-                    </div>
-
-                    <div className="pt-2 space-y-1">
-                        <div className={head}>打开网页</div>
-                        <input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://..." className={inputCls} />
-                        <button className={btn} onClick={() => guard(() => realityBridge.openUrl({ url }))}>用浏览器打开</button>
-                    </div>
-
-                    <div className="pt-2 space-y-1">
-                        <div className={head}>设闹钟 / 倒计时</div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <input className={numCls} type="number" min={0} max={23} value={alarmH} onChange={e => setAlarmH(Number(e.target.value))} />
-                            <span className="text-xs text-slate-400">:</span>
-                            <input className={numCls} type="number" min={0} max={59} value={alarmM} onChange={e => setAlarmM(Number(e.target.value))} />
-                            <button className={btn} onClick={() => guard(() => realityBridge.setAlarm({ hour: alarmH, minute: alarmM, message: '小手机定的闹钟' }))}>设闹钟</button>
+                            <div className="bg-white rounded-[24px] p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+                                <div className="flex items-start justify-between">
+                                    <IconBox>⚙️</IconBox>
+                                    <span className={`text-[11px] px-2 py-[2px] rounded-full ${actOn ? 'bg-[#f1ecff] text-[#7c5cff]' : 'bg-slate-100 text-slate-400'}`}>{actOn ? '已接通' : '未接通'}</span>
+                                </div>
+                                <div className="text-[15px] font-bold text-slate-900 mt-3">操作设备 · 角色能做什么</div>
+                                <div className="text-[12px] text-slate-400 leading-snug mt-1">
+                                    {actOn ? '总开关已打开' : '总开关已关闭，角色动不了你的设备'}
+                                </div>
+                                <div className="flex items-end justify-between mt-2">
+                                    <div className="text-[12px] text-slate-500 leading-relaxed">手电筒 / 音量 / 亮度 / 闹钟 / 打开应用</div>
+                                    <button onClick={() => setTab('act')} className="text-[12px] text-[#7c5cff] font-semibold shrink-0">去设置 →</button>
+                                </div>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <input className={numCls} type="number" min={1} value={timerMin} onChange={e => setTimerMin(Number(e.target.value))} />
-                            <span className="text-xs text-slate-400">分钟后提醒</span>
-                            <button className={btn} onClick={() => guard(() => realityBridge.setTimer({ seconds: Math.max(1, timerMin) * 60, message: '到点啦' }))}>设倒计时</button>
+
+                        <p className="text-[13px] leading-relaxed text-slate-500 pt-1">
+                            这两项都默认保守：感知只读取（默认开），操作设备会真的改你的手机（默认全关，要逐个打开）。
+                        </p>
+
+                        {!connected ? (
+                            <div className={`${cardCls} p-4`}>
+                                <div className="text-[14px] font-semibold text-slate-800">无障碍还没开</div>
+                                <div className="text-[12px] text-slate-400 mt-1 leading-relaxed">开了它，返回 / 桌面 / 读屏 / 点击滑动才用得动。</div>
+                                <button onClick={() => guard(() => realityBridge.openAccessibilitySettings())} className={pillBtn + ' mt-3'}>去开无障碍</button>
+                            </div>
+                        ) : null}
+
+                        {error ? <div className="text-xs text-rose-500 break-words pt-1">{error}</div> : null}
+                    </div>
+                ) : null}
+
+                {tab === 'sense' ? (
+                    <div className="px-4 pt-4 space-y-1">
+                        <div className={`${cardCls} p-4`}>
+                            <div className="flex items-center justify-between">
+                                <div className="text-[17px] font-bold text-slate-900">让角色感知你的手机</div>
+                                <span className={`text-[11px] px-2 py-[2px] rounded-full ${senseOn ? 'bg-[#e8f8ec] text-[#2fa84f]' : 'bg-slate-100 text-slate-400'}`}>{senseOn ? '运行中' : '已暂停'}</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 pt-3">
+                                <div className="bg-[#f4f4f8] rounded-[16px] py-3 text-center">
+                                    <div className="text-[17px] font-bold text-slate-900">{snap && snap.batteryPercent >= 0 ? `${snap.batteryPercent}%` : '—'}</div>
+                                    <div className="text-[11px] text-slate-400 mt-0.5">电量</div>
+                                </div>
+                                <div className="bg-[#f4f4f8] rounded-[16px] py-3 text-center">
+                                    <div className="text-[17px] font-bold text-slate-900">{netLabel(snap?.network)}</div>
+                                    <div className="text-[11px] text-slate-400 mt-0.5">网络</div>
+                                </div>
+                                <div className="bg-[#f4f4f8] rounded-[16px] py-3 text-center">
+                                    <div className="text-[17px] font-bold text-slate-900">{snap?.apps?.length ? `${snap.apps[0].minutes}分` : '0'}</div>
+                                    <div className="text-[11px] text-slate-400 mt-0.5">今日最多</div>
+                                </div>
+                            </div>
+                            <div className="text-[12px] text-slate-400 leading-relaxed pt-3">
+                                感知数据只保存在这台手机上。{snap?.apps?.length ? `今天用得最多：${snap.apps.map(a => `${a.label} ${a.minutes} 分钟`).join('、')}` : (snap?.hasUsageAccess ? '今天还没记到使用时长' : '没给「使用情况访问」权限，读不到在看什么')}
+                            </div>
+                            {snap && !snap.hasUsageAccess ? (
+                                <button onClick={() => guard(() => realityBridge.openUsageAccessSettings())} className={pillBtn + ' mt-3'}>去给「使用情况访问」权限</button>
+                            ) : null}
                         </div>
-                    </div>
-                </div>
 
-                <div className={card}>
-                    <div className={head}>手势</div>
-                    <div className="flex flex-wrap gap-2">
-                        <button className={btn} onClick={() => guard(() => realityBridge.press({ action: 'back' }))}>返回</button>
-                        <button className={btn} onClick={() => guard(() => realityBridge.press({ action: 'home' }))}>桌面</button>
-                        <button className={btn} onClick={() => guard(() => realityBridge.press({ action: 'recents' }))}>最近任务</button>
-                        <button className={btn} onClick={() => guard(async () => { const r = await realityBridge.readScreen(); setScreenText(r.text || '（没读到字）'); })}>读屏幕</button>
-                    </div>
-                    {screenText ? (
-                        <pre className="whitespace-pre-wrap break-words text-[11px] text-slate-500 max-h-48 overflow-y-auto bg-slate-50 rounded-xl p-2">{screenText}</pre>
-                    ) : null}
-                </div>
+                        <div className={sectionLabel}>总开关</div>
+                        <div className={`${cardCls} px-4 py-3 flex items-center gap-3`}>
+                            <div className="flex-1">
+                                <div className="text-[15px] font-semibold text-slate-900">启用感知</div>
+                                <div className="text-[12px] text-slate-400 mt-0.5">关闭后停止读取，不再带去任何状态</div>
+                            </div>
+                            <Toggle on={senseOn} onChange={v => setToggle('sense.on', v)} />
+                        </div>
 
-                <div className={card}>
-                    <div className={head}>点一下（屏幕像素）</div>
-                    <div className="flex gap-2 items-center">
-                        <input className={numCls} type="number" value={tapX} onChange={e => setTapX(Number(e.target.value))} />
-                        <input className={numCls} type="number" value={tapY} onChange={e => setTapY(Number(e.target.value))} />
-                        <button className={btn} onClick={() => guard(() => realityBridge.tap({ x: tapX, y: tapY }))}>点击</button>
-                    </div>
-                    <div className={head + ' pt-1'}>滑一下</div>
-                    <div className="flex gap-2 items-center flex-wrap">
-                        <input className={numCls} type="number" value={swX1} onChange={e => setSwX1(Number(e.target.value))} />
-                        <input className={numCls} type="number" value={swY1} onChange={e => setSwY1(Number(e.target.value))} />
-                        <span className="text-xs text-slate-400">→</span>
-                        <input className={numCls} type="number" value={swX2} onChange={e => setSwX2(Number(e.target.value))} />
-                        <input className={numCls} type="number" value={swY2} onChange={e => setSwY2(Number(e.target.value))} />
-                        <button className={btn} onClick={() => guard(() => realityBridge.swipe({ x1: swX1, y1: swY1, x2: swX2, y2: swY2 }))}>滑动</button>
-                    </div>
-                </div>
+                        <div className={sectionLabel}>感知能力</div>
+                        <div className={cardCls + ' divide-y divide-slate-100'}>
+                            <div className="flex items-start gap-3 px-4 py-3">
+                                <IconBox>🔋</IconBox>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-[15px] font-semibold text-slate-900">电量与充电</div>
+                                    <div className="text-[12px] text-slate-400 leading-snug mt-0.5">电量跌碇阈值、开始或结束充电时告诉角色。</div>
+                                    <div className="flex gap-1.5 mt-1.5"><span className={senseOn ? chip : chipOff}>已开启</span><span className={chip}>App 已支持</span></div>
+                                </div>
+                                <Toggle on={!!toggles['sense.battery']} disabled={!senseOn} onChange={v => setToggle('sense.battery', v)} />
+                            </div>
+                            <div className="flex items-start gap-3 px-4 py-3">
+                                <IconBox>📶</IconBox>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-[15px] font-semibold text-slate-900">网络状态</div>
+                                    <div className="text-[12px] text-slate-400 leading-snug mt-0.5">在 WiFi 与移动网络之间切换时告诉角色（出门了 / 到家了）。</div>
+                                    <div className="flex gap-1.5 mt-1.5"><span className={senseOn ? chip : chipOff}>已开启</span><span className={chip}>App 已支持</span></div>
+                                </div>
+                                <Toggle on={!!toggles['sense.network']} disabled={!senseOn} onChange={v => setToggle('sense.network', v)} />
+                            </div>
+                            <div className="flex items-start gap-3 px-4 py-3">
+                                <IconBox>📊</IconBox>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-[15px] font-semibold text-slate-900">今日使用</div>
+                                    <div className="text-[12px] text-slate-400 leading-snug mt-0.5">读当天各应用的使用时长。需要开启「使用情况访问」。</div>
+                                    <div className="flex gap-1.5 mt-1.5"><span className={senseOn ? chip : chipOff}>已开启</span><span className={snap?.hasUsageAccess ? chip : chipOff}>{snap?.hasUsageAccess ? 'App 已支持' : '待授权'}</span></div>
+                                </div>
+                                <Toggle on={!!toggles['sense.apps']} disabled={!senseOn} onChange={v => setToggle('sense.apps', v)} />
+                            </div>
+                        </div>
 
-                {error ? <div className="text-xs text-rose-500 break-words">{error}</div> : null}
+                        {error ? <div className="text-xs text-rose-500 break-words pt-2">{error}</div> : null}
+                    </div>
+                ) : null}
+
+                {tab === 'act' ? (
+                    <div className="px-4 pt-4 space-y-1">
+                        <div className={sectionLabel}>总开关</div>
+                        <div className={`${cardCls} px-4 py-3 flex items-center gap-3`}>
+                            <div className="flex-1">
+                                <div className="text-[15px] font-semibold text-slate-900">启用操作设备</div>
+                                <div className="text-[12px] text-slate-400 mt-0.5">关着的时候，下面那些开关全都不生效</div>
+                            </div>
+                            <Toggle on={actOn} onChange={v => setToggle('act.on', v)} />
+                        </div>
+
+                        <div className={sectionLabel}>操作能力</div>
+                        <div className={cardCls + ' divide-y divide-slate-100'}>
+                            {[
+                                ['act.torch', '🔆', '手电筒', '开 / 关闪光灯'],
+                                ['act.volume', '🔊', '音量', '改媒体音量'],
+                                ['act.brightness', '☀️', '屏幕亮度', '改当前窗口亮度'],
+                                ['act.app', '📦', '打开应用', '按包名拉起一个 App'],
+                                ['act.url', '🌐', '打开网页', '用浏览器打开链接'],
+                                ['act.alarm', '⏰', '设闹钟与倒计时', '交给系统时钟'],
+                                ['act.media', '📸', '媒体控制', '暂停 / 继续 / 上一首 / 下一首'],
+                            ].map(([key, icon, title, desc]) => (
+                                <div key={key} className="flex items-start gap-3 px-4 py-3">
+                                    <IconBox>{icon}</IconBox>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="text-[15px] font-semibold text-slate-900">{title}</div>
+                                        <div className="text-[12px] text-slate-400 leading-snug mt-0.5">{desc}</div>
+                                        <div className="flex gap-1.5 mt-1.5"><span className={toggles[key] && actOn ? chip : chipOff}>{toggles[key] && actOn ? '已开启' : '已关闭'}</span><span className={chip}>App 已支持</span></div>
+                                    </div>
+                                    <Toggle on={!!toggles[key]} onChange={v => setToggle(key, v)} />
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className={sectionLabel}>操作台</div>
+                        <div className={`${cardCls} p-4 space-y-3`}>
+                            <div className="flex flex-wrap gap-2">
+                                <button disabled={!canAct('act.torch')} className={pillBtn + (canAct('act.torch') ? '' : ' opacity-40')} onClick={() => guard(async () => {
+                                    const next = !torchOn;
+                                    await realityBridge.setTorch({ on: next });
+                                    setTorchOn(next);
+                                })}>{torchOn ? '关手电筒' : '开手电筒'}</button>
+                                <button disabled={!canAct('act.media')} className={pillBtn + (canAct('act.media') ? '' : ' opacity-40')} onClick={() => guard(() => realityBridge.media({ action: 'pause' }))}>暂停</button>
+                                <button disabled={!canAct('act.media')} className={pillBtn + (canAct('act.media') ? '' : ' opacity-40')} onClick={() => guard(() => realityBridge.media({ action: 'play' }))}>继续</button>
+                                <button disabled={!canAct('act.media')} className={pillBtn + (canAct('act.media') ? '' : ' opacity-40')} onClick={() => guard(() => realityBridge.media({ action: 'prev' }))}>上一首</button>
+                                <button disabled={!canAct('act.media')} className={pillBtn + (canAct('act.media') ? '' : ' opacity-40')} onClick={() => guard(() => realityBridge.media({ action: 'next' }))}>下一首</button>
+                            </div>
+
+                            <div className={canAct('act.brightness') ? '' : 'opacity-40'}>
+                                <div className="text-[12px] text-slate-400">亮度 {brightness}%</div>
+                                <input type="range" min={1} max={100} value={brightness} onChange={e => setBrightness(Number(e.target.value))} className="w-full" />
+                                <button disabled={!canAct('act.brightness')} className={pillBtn} onClick={() => guard(() => realityBridge.setBrightness({ level: brightness }))}>应用亮度</button>
+                            </div>
+
+                            <div className={canAct('act.volume') ? '' : 'opacity-40'}>
+                                <div className="text-[12px] text-slate-400">音量 {volume}%</div>
+                                <input type="range" min={0} max={100} value={volume} onChange={e => setVolume(Number(e.target.value))} className="w-full" />
+                                <button disabled={!canAct('act.volume')} className={pillBtn} onClick={() => guard(() => realityBridge.setVolume({ level: volume }))}>应用音量</button>
+                            </div>
+
+                            <div className={canAct('act.app') ? '' : 'opacity-40'}> 
+                                <div className="text-[12px] text-slate-400">打开应用（包名）</div>
+                                <div className="flex gap-2 pt-1">
+                                    <input value={pkg} onChange={e => setPkg(e.target.value)} placeholder="com.tencent.mm" className={inputCls} />
+                                    <button disabled={!canAct('act.app')} className={pillBtn} onClick={() => guard(() => realityBridge.openApp({ package: pkg }))}>打开</button>
+                                </div>
+                            </div>
+
+                            <div className={canAct('act.url') ? '' : 'opacity-40'}>
+                                <div className="text-[12px] text-slate-400">打开网页</div>
+                                <div className="flex gap-2 pt-1">
+                                    <input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://..." className={inputCls} />
+                                    <button disabled={!canAct('act.url')} className={pillBtn} onClick={() => guard(() => realityBridge.openUrl({ url }))}>打开</button>
+                                </div>
+                            </div>
+
+                            <div className={canAct('act.alarm') || canAct('act.timer') ? '' : 'opacity-40'}>
+                                <div className="text-[12px] text-slate-400">闹钟 / 倒计时</div>
+                                <div className="flex items-center gap-2 flex-wrap pt-1">
+                                    <input className={numCls} type="number" min={0} max={23} value={alarmH} onChange={e => setAlarmH(Number(e.target.value))} />
+                                    <span className="text-xs text-slate-400">:</span>
+                                    <input className={numCls} type="number" min={0} max={59} value={alarmM} onChange={e => setAlarmM(Number(e.target.value))} />
+                                    <button disabled={!canAct('act.alarm')} className={pillBtn} onClick={() => guard(() => realityBridge.setAlarm({ hour: alarmH, minute: alarmM, message: '小手机定的闹钟' }))}>设闹钟</button>
+                                </div>
+                                <div className="flex items-center gap-2 flex-wrap pt-1">
+                                    <input className={numCls} type="number" min={1} value={timerMin} onChange={e => setTimerMin(Number(e.target.value))} />
+                                    <span className="text-xs text-slate-400">分钟后</span>
+                                    <button disabled={!canAct('act.timer')} className={pillBtn} onClick={() => guard(() => realityBridge.setTimer({ seconds: Math.max(1, timerMin) * 60, message: '到点啦' }))}>设倒计时</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {error ? <div className="text-xs text-rose-500 break-words pt-2">{error}</div> : null}
+                    </div>
+                ) : null}
+
+                {tab === 'gesture' ? (
+                    <div className="px-4 pt-4 space-y-1">
+                        <div className={sectionLabel}>手势与读屏</div>
+                        <div className={`${cardCls} p-4 space-y-3`}>
+                            <div className="flex flex-wrap gap-2">
+                                <button className={pillBtn} onClick={() => guard(() => realityBridge.press({ action: 'back' }))}>返回</button>
+                                <button className={pillBtn} onClick={() => guard(() => realityBridge.press({ action: 'home' }))}>桌面</button>
+                                <button className={pillBtn} onClick={() => guard(() => realityBridge.press({ action: 'recents' }))}>最近任务</button>
+                                <button className={pillBtn} onClick={() => guard(async () => { const r = await realityBridge.readScreen(); setScreenText(r.text || '（没读到字）'); })}>读屏幕</button>
+                            </div>
+                            {screenText ? (
+                                <pre className="whitespace-pre-wrap break-words text-[11px] text-slate-500 max-h-48 overflow-y-auto bg-[#f4f4f8] rounded-[14px] p-2">{screenText}</pre>
+                            ) : null}
+                        </div>
+
+                        <div className={sectionLabel}>点一下（屏幕像素）</div>
+                        <div className={`${cardCls} p-4`}>
+                            <div className="flex gap-2 items-center">
+                                <input className={numCls} type="number" value={tapX} onChange={e => setTapX(Number(e.target.value))} />
+                                <input className={numCls} type="number" value={tapY} onChange={e => setTapY(Number(e.target.value))} />
+                                <button className={pillBtn} onClick={() => guard(() => realityBridge.tap({ x: tapX, y: tapY }))}>点击</button>
+                            </div>
+                        </div>
+
+                        <div className={sectionLabel}>滑一下</div>
+                        <div className={`${cardCls} p-4`}>
+                            <div className="flex gap-2 items-center flex-wrap">
+                                <input className={numCls} type="number" value={swX1} onChange={e => setSwX1(Number(e.target.value))} />
+                                <input className={numCls} type="number" value={swY1} onChange={e => setSwY1(Number(e.target.value))} />
+                                <span className="text-xs text-slate-400">→</span>
+                                <input className={numCls} type="number" value={swX2} onChange={e => setSwX2(Number(e.target.value))} />
+                                <input className={numCls} type="number" value={swY2} onChange={e => setSwY2(Number(e.target.value))} />
+                                <button className={pillBtn} onClick={() => guard(() => realityBridge.swipe({ x1: swX1, y1: swY1, x2: swX2, y2: swY2 }))}>滑动</button>
+                            </div>
+                        </div>
+
+                        {!connected ? <div className="text-[12px] text-slate-400 px-1 pt-2">无障碍还没开，这几样点了不会生效。</div> : null}
+                        {error ? <div className="text-xs text-rose-500 break-words pt-2">{error}</div> : null}
+                    </div>
+                ) : null}
             </div>
         </div>
     );
