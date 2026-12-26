@@ -46,6 +46,7 @@ export enum AppID {
   AppManager = 'app_manager', // 应用管理 — 安装、停用、卸载自定义 App 的唯一入口（docs/custom-apps.md）
   LifeRecord = 'life_record', // 生活记录 — 独立全景日历与日常健康轻打卡（饮食/锻炼跟练/饮水/睡眠/生理期/药盒/待办/记账）
   ImageStudio = 'image_studio', // 画室 — NovelAI 生图
+  RealityBridge = 'reality_bridge', // 现实桥 — 控机权限桥
 }
 
 export interface SystemLogContext {

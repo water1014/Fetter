@@ -89,6 +89,7 @@ export const Icons: Record<string, React.FC<{ className?: string }>> = {
   AppManager: ({ className }) => <SquaresFour className={className} weight="regular" />,
   LifeRecord: ({ className }) => <Leaf className={className} weight="regular" />,
   ImageStudio: ({ className }) => <Palette className={className} weight="regular" />,
+  RealityBridge: ({ className }) => <Plugs className={className} weight="regular" />,
 };
 
 export const INSTALLED_APPS: AppConfig[] = [
@@ -139,6 +140,7 @@ export const INSTALLED_APPS: AppConfig[] = [
   { id: AppID.SpaceManager, name: '空间管家', icon: 'SpaceManager', color: 'violet' },
   // { id: AppID.QQBridge, name: 'QQ 桥', icon: 'QQBridge', color: 'sky' }, // Hidden temporarily
   { id: AppID.ImageStudio, name: '画室', icon: 'ImageStudio', color: 'violet' },
+  { id: AppID.RealityBridge, name: '现实桥', icon: 'RealityBridge', color: 'slate' },
 ];
 
 /**
