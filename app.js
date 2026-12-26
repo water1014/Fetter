@@ -1,74 +1,47 @@
-const APPS = [
-  {
-    id: 'chat',
-    name: '聊天',
-    icon: '<path d="M9 13h30a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H22l-9 7v-7h-4a5 5 0 0 1-5-5V18a5 5 0 0 1 5-5z"/>'
-  },
-  {
-    id: 'diary',
-    name: '日记',
-    icon: '<rect x="10" y="8" width="28" height="32" rx="3"/><path d="M18 8v32"/><path d="M24 18h8M24 24h8"/>'
-  },
-  {
-    id: 'letter',
-    name: '信箱',
-    icon: '<rect x="6" y="13" width="36" height="24" rx="3"/><path d="M7 15l17 12 17-12"/>'
-  },
-  {
-    id: 'calendar',
-    name: '日历',
-    icon: '<rect x="7" y="10" width="34" height="30" rx="3"/><path d="M7 20h34"/><path d="M16 6v8M32 6v8"/>'
-  },
-  {
-    id: 'album',
-    name: '相册',
-    icon: '<rect x="6" y="10" width="36" height="30" rx="3"/><circle cx="16" cy="20" r="3"/><path d="M8 36l10-10 6 6 8-8 12 12"/>'
-  },
-  {
-    id: 'listen',
-    name: '一起听',
-    icon: '<path d="M10 28v-4a14 14 0 0 1 28 0v4"/><rect x="7" y="28" width="8" height="11" rx="3"/><rect x="33" y="28" width="8" height="11" rx="3"/>'
-  }
-];
-
 const START = new Date(2026, 11, 23);
+
+const WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
 function tick() {
   const now = new Date();
-  const h = String(now.getHours()).padStart(2, '0');
-  const m = String(now.getMinutes()).padStart(2, '0');
-  document.getElementById('clock').textContent = h + ':' + m;
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  document.getElementById('clock').textContent = hh + ':' + mm;
+
+  const md = (now.getMonth() + 1) + '.' + now.getDate();
+  document.getElementById('date').textContent = md + ' ' + WEEK[now.getDay()];
 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const day = Math.floor((today - START) / 86400000) + 1;
-  document.getElementById('days').textContent = day > 0 ? day : 0;
+  const n = day > 0 ? day : 0;
+  document.getElementById('days').textContent = n;
+  const d2 = document.getElementById('days2');
+  if (d2) d2.textContent = n;
 }
-
-const grid = document.getElementById('grid');
-
-APPS.forEach(app => {
-  const btn = document.createElement('button');
-  btn.className = 'app';
-  btn.innerHTML = `
-    <svg class="icon" viewBox="0 0 48 48" aria-hidden="true">${app.icon}</svg>
-    <span class="app-name">${app.name}</span>`;
-  btn.addEventListener('click', () => openPage(app));
-  grid.appendChild(btn);
-});
-
-const page = document.getElementById('page');
-const title = document.getElementById('page-title');
-
-function openPage(app) {
-  title.textContent = app.name;
-  page.classList.add('open');
-}
-
-function closePage() {
-  page.classList.remove('open');
-}
-
-document.getElementById('back').addEventListener('click', closePage);
 
 tick();
 setInterval(tick, 15000);
+
+const PAGE_NAMES = {
+  chat: '聊天',
+  diary: '日记',
+  letter: '信箱',
+  calendar: '日历',
+  album: '相册',
+  listen: '一起听',
+  settings: '设置'
+};
+
+const page = document.getElementById('page');
+const ptitle = document.getElementById('ptitle');
+
+document.querySelectorAll('[data-app]').forEach(el => {
+  el.addEventListener('click', () => {
+    ptitle.textContent = PAGE_NAMES[el.dataset.app] || '';
+    page.classList.add('open');
+  });
+});
+
+document.getElementById('back').addEventListener('click', () => {
+  page.classList.remove('open');
+});

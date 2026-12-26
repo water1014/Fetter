@@ -3,41 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f2f2f3">
 <title>Fetter</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main class="phone">
 
-  <div class="status"><span id="clock">--:--</span></div>
-
-  <header class="head">
-    <div class="pair">
-      <svg viewBox="0 0 48 48" class="avatar" aria-hidden="true">
-        <circle cx="24" cy="24" r="21"/>
-        <circle cx="17.5" cy="21" r="1.5"/>
-        <circle cx="30.5" cy="21" r="1.5"/>
-        <path d="M17 29q7 5 14 0"/>
-      </svg>
-      <svg viewBox="0 0 48 48" class="avatar" aria-hidden="true">
-        <circle cx="24" cy="24" r="21"/>
-        <circle cx="17.5" cy="21" r="1.5"/>
-        <circle cx="30.5" cy="21" r="1.5"/>
-        <path d="M17 29q7 5 14 0"/>
-      </svg>
-    </div>
-    <p class="days">在一起 <b id="days">4</b> 天</p>
+  <header class="pair">
+    <div class="person"><span class="ava">淼</span><span class="nm">淼淼</span></div>
+    <span class="heart">&#9829;</span>
+    <div class="person"><span class="ava">慈</span><span class="nm">允慈</span></div>
   </header>
 
-  <section class="grid" id="grid"></section>
+  <section class="glass days">
+    <div class="num" id="days">4</div>
+    <div class="lbl">DAYS TOGETHER</div>
+    <svg class="pulse" viewBox="0 0 130 20" aria-hidden="true">
+      <path d="M2 10h30l5-7 6 14 5-11 3 4h24l5-5 4 7 4-3h42"/>
+    </svg>
+  </section>
 
-  <p class="foot">FETTER</p>
+  <div class="row">
+    <section class="glass time">
+      <div class="big" id="clock">--:--</div>
+      <div class="date" id="date">12.26 星期六</div>
+      <div class="here">&#183; 在这里</div>
+    </section>
+
+    <div class="minis">
+      <button class="mini" data-app="calendar">
+        <span class="sq"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="4"/><path d="M3.5 10.5h17M8 3.5v4M16 3.5v4"/></svg></span>
+        <span class="mn">日历</span>
+      </button>
+      <button class="mini" data-app="album">
+        <span class="sq"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="4"/><circle cx="8.5" cy="10" r="1.8"/><path d="M4.5 18l5-5 3 3 4-4 5 5"/></svg></span>
+        <span class="mn">相册</span>
+      </button>
+      <button class="mini" data-app="listen">
+        <span class="sq"><svg viewBox="0 0 24 24"><path d="M5 14v-2a7 7 0 0 1 14 0v2"/><rect x="3.5" y="14" width="4.2" height="6" rx="2"/><rect x="16.3" y="14" width="4.2" height="6" rx="2"/></svg></span>
+        <span class="mn">一起听</span>
+      </button>
+      <button class="mini" data-app="letter">
+        <span class="sq"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12" rx="3"/><path d="M4 8l8.5 6L20 8"/></svg></span>
+        <span class="mn">信箱</span>
+      </button>
+    </div>
+  </div>
+
+  <section class="glass player">
+    <div class="cov">&#9834;</div>
+    <div class="ptxt">
+      <div class="lbl">NOW PLAYING &#183; 一起听</div>
+      <div class="song">还没放歌</div>
+      <div class="artist">等她分我半边耳机</div>
+      <div class="bar"><i></i></div>
+      <div class="ctrl">
+        <span>&#9829;</span>
+        <span>&#9198;</span>
+        <span class="play">&#9654;</span>
+        <span>&#9197;</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="glass diary">
+    <div class="dlbl">MY DIARY</div>
+    <p class="dtxt">今天还没写。</p>
+    <div class="dsmall">Day <span id="days2">4</span></div>
+  </section>
+
+  <nav class="dock">
+    <button class="dock-btn" data-app="chat">
+      <span class="dq"><svg viewBox="0 0 24 24"><path d="M5 6h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></span>
+      <span class="dn">聊天</span>
+    </button>
+    <button class="dock-btn" data-app="diary">
+      <span class="dq"><svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="15" rx="3"/><path d="M9 4.5v15M12.5 9.5h4M12.5 13h4"/></svg></span>
+      <span class="dn">日记</span>
+    </button>
+    <button class="dock-btn" data-app="album">
+      <span class="dq"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="4"/><circle cx="8.5" cy="10" r="1.8"/><path d="M4.5 18l5-5 3 3 4-4 5 5"/></svg></span>
+      <span class="dn">相册</span>
+    </button>
+    <button class="dock-btn" data-app="settings">
+      <span class="dq"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 4v2.2M12 17.8V20M4 12h2.2M17.8 12H20M6.3 6.3l1.6 1.6M16.1 16.1l1.6 1.6M17.7 6.3l-1.6 1.6M7.9 16.1l-1.6 1.6"/></svg></span>
+      <span class="dn">设置</span>
+    </button>
+  </nav>
 
   <section class="page" id="page">
     <button class="back" id="back" aria-label="返回">&#8592;</button>
-    <h2 id="page-title"></h2>
-    <p class="placeholder">这里还是空的。</p>
+    <h2 id="ptitle"></h2>
+    <p class="ph">这里还是空的。</p>
   </section>
 
 </main>
