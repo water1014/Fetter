@@ -1,11 +1,14 @@
 name: build-android
-# 触发点：API 配置 → 新增「生图」页签（NAI 设置）
+# 每次跑都用自己的固定签名 key，所以新包能盖旧包
 
 on:
   push:
     paths:
       - '.github/workflows/build-android.yml'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -78,9 +81,39 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Sign APK with the fixed key
+        run: |
+          set -e
+          KS="$GITHUB_WORKSPACE/signing/fetter.keystore"
+          if [ ! -f "$KS" ]; then
+            mkdir -p "$GITHUB_WORKSPACE/signing"
+            if [ -f "$KS.b64" ]; then
+              base64 -d "$KS.b64" > "$KS"
+            else
+              keytool -genkeypair -keystore "$KS" -alias fetter -keyalg RSA -keysize 2048 -validity 10000 -storepass fetter123 -keypass fetter123 -dname "CN=Fetter, O=Fetter, C=CN"
+              base64 "$KS" > "$KS.b64"
+            fi
+          fi
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          echo "build-tools: $BT"
+          cd android/app/build/outputs/apk/debug
+          "$ANDROID_HOME/build-tools/$BT/apksigner" sign --ks "$KS" --ks-key-alias fetter --ks-pass pass:fetter123 --key-pass pass:fetter123 app-debug.apk
+          "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs app-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: fetter-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Store the signing key in the repo
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          if [ -n "$(git status --porcelain signing 2>/dev/null)" ]; then
+            git config user.name "fetter-bot"
+            git config user.email "fetter-bot@users.noreply.github.com"
+            git add signing
+            git commit -m "存一份固定签名 key（以后每次打包都复用它）"
+            git push
+          fi
