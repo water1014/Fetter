@@ -1,0 +1,51 @@
+name: patch-music-ncmapi
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-music-ncmapi.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch
+        run: |
+          cat > /tmp/patch.mjs <<'EOF'
+          import fs from 'fs';
+          const once = (src, a, b) => { if (!src.includes(a)) throw new Error('marker not found: ' + a.slice(0, 70)); return src.replace(a, b); };
+
+          const p = 'context/MusicContext.tsx';
+          let s = fs.readFileSync(p, 'utf8');
+
+          s = once(s,
+            "export const resolveMusicWorkerUrl = (\n  cfg?: Pick<MusicCfg, 'workerUrl'> | null,\n  central?: string,\n): string => normalizeHost(cfg?.workerUrl || '') || normalizeHost(central || '') || getProxyWorkerUrl();",
+            "/** 音乐默认走用户自己的 NCMAPI 服务；只有中心地址被改成别的（自建 worker）时才跟随中心。 */\nexport const MUSIC_DEFAULT_NCM_BASE = 'https://api-enhance-eight.vercel.app';\n\nexport const resolveMusicWorkerUrl = (\n  cfg?: Pick<MusicCfg, 'workerUrl'> | null,\n  central?: string,\n): string => {\n  const own = normalizeHost(cfg?.workerUrl || '');\n  if (own) return own;\n  const center = normalizeHost(central || '') || normalizeHost(getProxyWorkerUrl());\n  if (!center || center === normalizeHost(DEFAULT_PROXY_WORKER)) return MUSIC_DEFAULT_NCM_BASE;\n  return center;\n};");
+
+          s = once(s,
+            "export const musicApi = {",
+            "/** 这个音乐服务地址是 NCMAPI 原生服务（不是 Sully 的 /netease/* 代理）吗？ */\nexport const isNcmNativeBase = (base: string): boolean => {\n  try {\n    const host = new URL(base).hostname.toLowerCase();\n    return !(host === 'proxy.friedsully.com' || host.endsWith('.workers.dev'));\n  } catch { return false; }\n};\n\n/** 把 Sully 的路径 / 参数翻成 NCMAPI 原生写法（/netease/search → /search 等）。 */\nexport const ncmNativeRequest = (path: string, body: any, cookie: string): { path: string; body: Record<string, any> } => {\n  const src = body && typeof body === 'object' ? body : {};\n  const out: Record<string, any> = { ...src };\n  if (src.keyword !== undefined && out.keywords === undefined) {\n    out.keywords = src.keyword;\n    delete out.keyword;\n  }\n  let next = path.startsWith('/') ? path : '/' + path;\n  if (next === '/song/url') {\n    next = '/song/url/v1';\n    const id = Array.isArray(src.ids) ? src.ids[0] : src.id;\n    if (id !== undefined) out.id = id;\n    delete out.ids;\n    if (!out.level) out.level = 'standard';\n  }\n  if (cookie) out.cookie = cookie;\n  return { path: next, body: out };\n};\n\nexport const musicApi = {");
+
+          s = once(s,
+            "    const url = `${resolveMusicWorkerUrl(cfg)}/netease${path.startsWith('/') ? path : '/' + path}`;",
+            "    const base = resolveMusicWorkerUrl(cfg);\n    const nativeNcm = isNcmNativeBase(base);\n    const target = nativeNcm ? ncmNativeRequest(path, body, cookie) : { path, body };\n    const payload = target.body || {};\n    const url = nativeNcm\n      ? `${base}${target.path}`\n      : `${base}/netease${path.startsWith('/') ? path : '/' + path}`;");
+
+          s = once(s,
+            "      res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body || {}), signal: lyric?.signal });",
+            "      res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload), signal: lyric?.signal });");
+
+          fs.writeFileSync(p, s);
+          console.log('ok');
+          EOF
+          node /tmp/patch.mjs
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "音乐：网易云接口默认走自己的 NCMAPI 服务（自动识别原生接口，转换路径与参数）" || echo nothing
+          git push
