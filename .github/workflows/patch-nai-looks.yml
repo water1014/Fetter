@@ -1,0 +1,42 @@
+name: patch-nai-looks
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-nai-looks.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch panels
+        run: |
+          cat > /tmp/patch.mjs <<'EOF'
+          import fs from 'fs';
+          const once = (src, a, b) => { if (!src.includes(a)) throw new Error('marker not found: ' + a.slice(0, 60)); return src.replace(a, b); };
+
+          let p = 'components/settings/NaiImageSettingsPanel.tsx';
+          let s = fs.readFileSync(p, 'utf8');
+          s = once(s, "                <div>\n                    <div className={`${labelCls} w-auto pb-1`}>正向预设词</div>",
+            "                <div>\n                    <div className={`${labelCls} w-auto pb-1`}>角色外貌</div>\n                    <textarea className={inputCls + ' w-full'} rows={3} placeholder=\"1girl, long black hair, red eyes, ...\" value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />\n                    <p className=\"text-[11px] text-slate-400 pt-1\">生图时会自动拼在最前面，不用每次重打头发、眼睛那些。</p>\n                </div>\n\n                <div>\n                    <div className={`${labelCls} w-auto pb-1`}>正向预设词</div>");
+          fs.writeFileSync(p, s);
+
+          p = 'apps/ImageStudioApp.tsx';
+          s = fs.readFileSync(p, 'utf8');
+          s = once(s, "                        <div className=\"flex items-center gap-2\">\n                            <span className={labelCls}>种子</span>",
+            "                        <div className=\"flex items-start gap-2\">\n                            <span className={labelCls + ' pt-1.5'}>外貌</span>\n                            <textarea className={fieldCls} rows={3} placeholder=\"1girl, long black hair, ...\" value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />\n                        </div>\n                        <div className=\"flex items-center gap-2\">\n                            <span className={labelCls}>种子</span>");
+          fs.writeFileSync(p, s);
+          console.log('ok');
+          EOF
+          node /tmp/patch.mjs
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "生图：设置页和画室都加「角色外貌」填写" || echo nothing
+          git push
