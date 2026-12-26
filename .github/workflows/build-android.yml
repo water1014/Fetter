@@ -33,6 +33,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Bundle room art locally
+        run: |
+          mkdir -p public/img
+          for f in BOOK.png MUSIC.png PLAY.jpg post.png ALL.png SHOW.png MOON.png; do
+            curl -fsSL "https://raw.githubusercontent.com/qegj567-cloud/SullyOS-assets/main/img/$f" -o "public/img/$f" || true
+          done
+          ls -l public/img
+
       - name: Build web (capacitor mode)
         run: npx vite build --mode capacitor
 
@@ -40,7 +48,7 @@ jobs:
         run: |
           if [ ! -d android ]; then npx cap add android; fi
 
-      - name: Prepare MainActivity and microphone permissions
+      - name: Prepare MainActivity and permissions
         run: |
           FILE=android/app/src/main/java/com/aetheros/simulator/MainActivity.java
           if ! grep -q 'onCreate' "$FILE"; then
@@ -62,6 +70,9 @@ jobs:
           MANIFEST=android/app/src/main/AndroidManifest.xml
           grep -q 'RECORD_AUDIO' "$MANIFEST" || sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application|' "$MANIFEST"
           grep -q 'MODIFY_AUDIO_SETTINGS' "$MANIFEST" || sed -i 's|<application|<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application|' "$MANIFEST"
+          for PERM in POST_NOTIFICATIONS WAKE_LOCK FOREGROUND_SERVICE FOREGROUND_SERVICE_MICROPHONE SCHEDULE_EXACT_ALARM USE_EXACT_ALARM ACCESS_NETWORK_STATE ACCESS_WIFI_STATE VIBRATE REQUEST_IGNORE_BATTERY_OPTIMIZATIONS SYSTEM_ALERT_WINDOW QUERY_ALL_PACKAGES; do
+            grep -q "permission.$PERM" "$MANIFEST" || sed -i "s|<application|<uses-permission android:name=\"android.permission.$PERM\" />\n    <application|" "$MANIFEST"
+          done
 
       - name: Sync native patches
         run: |
