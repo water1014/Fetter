@@ -48,7 +48,7 @@ const ImageStudioApp: React.FC = () => {
         abortRef.current = controller;
         const started = Date.now();
         try {
-            const url = await naiGenerateImage(text, config, { signal: controller.signal });
+            const url = await naiGenerateImage(text, config, { signal: controller.signal, charId: activeCharacterId || undefined });
             setImage(url);
             setElapsed(Math.round((Date.now() - started) / 1000));
         } catch (err: any) {
@@ -125,7 +125,7 @@ const ImageStudioApp: React.FC = () => {
                         </div>
                         <div className="flex items-start gap-2">
                             <span className={labelCls + ' pt-1.5'}>外貌</span>
-                            <textarea className={fieldCls} rows={3} placeholder="1girl, long black hair, ..." value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />
+                            <textarea className={fieldCls} rows={3} placeholder="1girl, long black hair, ..." value={(config.charLooks || {})[activeCharacterId || 'default'] || ''} onChange={e => patch({ charLooks: { ...(config.charLooks || {}), [activeCharacterId || 'default']: e.target.value } })} />
                         </div>
                         <div className="flex items-center gap-2">
                             <span className={labelCls}>种子</span>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useOS } from '../../context/OSContext';
 import { ApiInput, ApiSecretInput } from './ApiInput';
 import SettingsSelect from './SettingsSelect';
 import { FIELD_CLASS } from '../os/fieldStyles';
@@ -32,6 +33,9 @@ const UC_PRESETS = [
 
 /** API 配置 → 生图：画室（生图）用的设置。主面板 + 「生成设定」长页。 */
 export default function NaiImageSettingsPanel() {
+    const { activeCharacterId, characters } = useOS();
+    const currentChar = (characters || []).find((c: any) => c.id === activeCharacterId);
+    const looksKey = activeCharacterId || 'default';
     const [config, setConfig] = useState<NaiImageConfig>(() => loadNaiConfig());
     const [view, setView] = useState<'main' | 'gen'>('main');
     const [busy, setBusy] = useState(false);
@@ -46,6 +50,9 @@ export default function NaiImageSettingsPanel() {
             return next;
         });
     };
+
+    const charLooks = config.charLooks || {};
+    const setCharLooks = (text: string) => patch({ charLooks: { ...(config.charLooks || {}), [looksKey]: text } });
 
     const isOpenAi = config.apiStyle === 'openai';
 
@@ -78,7 +85,7 @@ export default function NaiImageSettingsPanel() {
         if (!config.token.trim()) { setErr('先填 Key'); return; }
         setBusy(true); setErr(''); setShot('');
         try {
-            const url = await naiGenerateImage('1girl, smile, upper body, simple background', config);
+            const url = await naiGenerateImage('1girl, smile, upper body, simple background', config, { charId: activeCharacterId || undefined });
             setShot(url);
         } catch (e: any) {
             setErr(e?.message || String(e));
@@ -113,8 +120,8 @@ export default function NaiImageSettingsPanel() {
 
                 <div>
                     <div className={`${labelCls} w-auto pb-1`}>角色外貌</div>
-                    <textarea className={inputCls + ' w-full'} rows={3} placeholder="1girl, long black hair, red eyes, ..." value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />
-                    <p className="text-[11px] text-slate-400 pt-1">生图时会自动拼在最前面，不用每次重打头发、眼睛那些。</p>
+                    <textarea className={inputCls + ' w-full'} rows={3} placeholder="1girl, long black hair, red eyes, ..." value={charLooks[looksKey] || ''} onChange={e => setCharLooks(e.target.value)} />
+                    <p className="text-[11px] text-slate-400 pt-1">{currentChar?.name ? `正在填「${currentChar.name}」的外貌，每个角色各存一份。` : '每个角色各存一份，换角色这里跟着换。'}</p>
                 </div>
 
                 <div>
