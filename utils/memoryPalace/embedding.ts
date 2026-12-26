@@ -172,6 +172,7 @@ export async function embedQueriesOnce(
         if (signal.aborted || !canSend()) throw cancelled();
         response = await fetch(url, {
             method: 'POST', headers, body: JSON.stringify(body), signal,
+            __sullySettingsModelBase: config.baseUrl,
             __sullyHandlesFailure: true,
         } as RequestInit);
     } catch {
@@ -215,6 +216,7 @@ async function callEmbeddingAPI(
             method: 'POST',
             signal: controller.signal,
             headers,
+            __sullySettingsModelBase: config.baseUrl,
             // 首轮可自动重试（网络/5xx/429）或批量 400 自动降级为单条的失败暂不弹系统红条；401/402/404 等终态错误及最终轮次放开全局网络/HTTP 诊断
             body: JSON.stringify(body),
             __sullyHandlesFailure: retryCount === 0

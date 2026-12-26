@@ -12,7 +12,14 @@ export function useAndroidModelHttp(resource: RequestInfo | URL, init: LlmReques
     if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return false;
     const method = (init?.method || 'GET').toUpperCase();
     if (method === 'GET') return resource === base + '/models';
-    if (method !== 'POST' || resource !== base + '/chat/completions' || typeof init?.body !== 'string') return false;
+    if (method !== 'POST' || typeof init?.body !== 'string') return false;
+    if (resource === base + '/embeddings') {
+        try {
+            const data = JSON.parse(init.body);
+            return typeof data?.model === 'string' && (Array.isArray(data.input) || typeof data.input === 'string');
+        } catch { return false; }
+    }
+    if (resource !== base + '/chat/completions') return false;
     try {
         const data = JSON.parse(init.body);
         return typeof data?.model === 'string' && Array.isArray(data.messages) && !data.stream;
