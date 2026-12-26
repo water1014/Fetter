@@ -21,7 +21,9 @@ export interface NaiImageConfig {
     /** 官方留默认就行；第三方填它的域名，尾部会自动补路径 */
     baseUrl: string;
     model: string;
-    /** 正向预设词，每次生成都会自动拼在最前面 */
+    /** 角色外貌，生图时自动拼在 prompt 最前面 */
+    characterLooks: string;
+    /** 正向预设词，生图时也会自动拼上 */
     positivePrompt: string;
     width: number;
     height: number;
@@ -76,6 +78,7 @@ export const DEFAULT_NAI_CONFIG: NaiImageConfig = {
     token: '',
     baseUrl: NAI_OFFICIAL_BASE,
     model: 'nai-diffusion-4-5-full',
+    characterLooks: '',
     positivePrompt: '',
     width: 832,
     height: 1216,
@@ -134,10 +137,12 @@ export function resolveOpenAiImageEndpoint(baseUrl: string): string {
     return base + '/v1/images/generations';
 }
 
-function composePrompt(prompt: string, preset: string): string {
-    const head = (preset || '').trim().replace(/,+$/, '');
-    const body = (prompt || '').trim();
-    return [head, body].filter(Boolean).join(', ');
+/** 拼最终提示词：角色外貌 → 正向预设词 → 当场写的 prompt。 */
+export function composePrompt(looks: string, preset: string, prompt: string): string {
+    return [looks, preset, prompt]
+        .map(part => (part || '').trim().replace(/,+$/, ''))
+        .filter(Boolean)
+        .join(', ');
 }
 
 export interface NaiGenerateOptions {
@@ -147,7 +152,7 @@ export interface NaiGenerateOptions {
 }
 
 export async function naiGenerateImage(prompt: string, config: NaiImageConfig, options: NaiGenerateOptions = {}): Promise<string> {
-    const input = composePrompt(prompt, config.positivePrompt);
+    const input = composePrompt(config.characterLooks, config.positivePrompt, prompt);
     if (!input) throw new Error('prompt 是空的');
     if (config.apiStyle === 'openai') return generateViaOpenAi(input, config, options);
 
