@@ -95,10 +95,19 @@ const normalizeHost = (u: string): string => (u || '').trim().replace(/\/+$/, ''
  * @param central 只有 MusicProvider 传：它把中心地址放进了 state，好让界面在中心
  *                地址变化时重渲染；其余调用方省略，直接现读中心配置。
  */
+/** 音乐默认走用户自己的 NCMAPI 服务；只有中心地址被改成别的（自建 worker）时才跟随中心。 */
+export const MUSIC_DEFAULT_NCM_BASE = 'https://api-enhance-eight.vercel.app';
+
 export const resolveMusicWorkerUrl = (
   cfg?: Pick<MusicCfg, 'workerUrl'> | null,
   central?: string,
-): string => normalizeHost(cfg?.workerUrl || '') || normalizeHost(central || '') || getProxyWorkerUrl();
+): string => {
+  const own = normalizeHost(cfg?.workerUrl || '');
+  if (own) return own;
+  const center = normalizeHost(central || '') || normalizeHost(getProxyWorkerUrl());
+  if (!center || center === normalizeHost(DEFAULT_PROXY_WORKER)) return MUSIC_DEFAULT_NCM_BASE;
+  return center;
+};
 
 // 存量迁移：把"其实是跟着中心走"的地址收敛成空串（= 跟随）。命中三种：
 //   1. 已死的两个历史公共实例（sully-n.qegj567.workers.dev 国内超时、
@@ -273,6 +282,34 @@ const assertNeteaseAvailable = () => {
   if (!packageHas('neteaseMusic')) throw new Error(NETEASE_UNAVAILABLE_MESSAGE);
 };
 
+/** 这个音乐服务地址是 NCMAPI 原生服务（不是 Sully 的 /netease/* 代理）吗？ */
+export const isNcmNativeBase = (base: string): boolean => {
+  try {
+    const host = new URL(base).hostname.toLowerCase();
+    return !(host === 'proxy.friedsully.com' || host.endsWith('.workers.dev'));
+  } catch { return false; }
+};
+
+/** 把 Sully 的路径 / 参数翻成 NCMAPI 原生写法（/netease/search → /search 等）。 */
+export const ncmNativeRequest = (path: string, body: any, cookie: string): { path: string; body: Record<string, any> } => {
+  const src = body && typeof body === 'object' ? body : {};
+  const out: Record<string, any> = { ...src };
+  if (src.keyword !== undefined && out.keywords === undefined) {
+    out.keywords = src.keyword;
+    delete out.keyword;
+  }
+  let next = path.startsWith('/') ? path : '/' + path;
+  if (next === '/song/url') {
+    next = '/song/url/v1';
+    const id = Array.isArray(src.ids) ? src.ids[0] : src.id;
+    if (id !== undefined) out.id = id;
+    delete out.ids;
+    if (!out.level) out.level = 'standard';
+  }
+  if (cookie) out.cookie = cookie;
+  return { path: next, body: out };
+};
+
 export const musicApi = {
   // 内部：真正打网络（不走缓存）
   async _raw(cfg: MusicCfg, path: string, body: any = {}) {
@@ -280,7 +317,13 @@ export const musicApi = {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const cookie = normalizeCookie(cfg.cookie);
     if (cookie) headers['X-Netease-Cookie'] = cookie;
-    const url = `${resolveMusicWorkerUrl(cfg)}/netease${path.startsWith('/') ? path : '/' + path}`;
+    const base = resolveMusicWorkerUrl(cfg);
+    const nativeNcm = isNcmNativeBase(base);
+    const target = nativeNcm ? ncmNativeRequest(path, body, cookie) : { path, body };
+    const payload = target.body || {};
+    const url = nativeNcm
+      ? `${base}${target.path}`
+      : `${base}/netease${path.startsWith('/') ? path : '/' + path}`;
     // 同一首歌的歌词请求由听歌房、角色上下文和播放器共用。超时要让共享请求
     // 失败并释放缓存占位，不能让所有角色一直等，也不能把中断的响应缓存成「无歌词」。
     const lyric = path === '/lyric' ? new AbortController() : undefined;
@@ -288,7 +331,7 @@ export const musicApi = {
     let res: Response;
     let j;
     try {
-      res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body || {}), signal: lyric?.signal });
+      res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload), signal: lyric?.signal });
       j = await res.json().catch(error => {
         if (lyric?.signal.aborted) throw error;
         return {};
