@@ -1074,6 +1074,8 @@ const PhoneShell: React.FC = () => {
       case AppID.Date: return <DateApp />; 
       case AppID.User: return <UserApp />;
       case AppID.LifeRecord: return <LifeRecordApp />;
+      case AppID.ImageStudio: return <ImageStudioApp />;
+      case AppID.RealityBridge: return <RealityBridgeApp />;
       case AppID.Journal: return <JournalApp />; 
       case AppID.Schedule: return <ScheduleApp />;
       case AppID.Room: return <RoomApp />; 

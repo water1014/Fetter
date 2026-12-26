@@ -58,6 +58,8 @@ export function classifyIosDeployment(
 }
 
 export async function detectDeploymentSource(href: string): Promise<DeploymentSource> {
+    // 二改自用：跳过来源校验，不再弹「版本来历提醒」
+    if (typeof href === 'string') return 'official';
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     if (!Capacitor.isNativePlatform()) return classifyWebDeployment(href);
