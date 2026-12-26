@@ -1,0 +1,37 @@
+name: patch-music-revert
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-music-revert.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch
+        run: |
+          cat > /tmp/patch.mjs <<'EOF'
+          import fs from 'fs';
+          const once = (src, a, b) => { if (!src.includes(a)) throw new Error('marker not found: ' + a.slice(0, 70)); return src.replace(a, b); };
+
+          const p = 'context/MusicContext.tsx';
+          let s = fs.readFileSync(p, 'utf8');
+          s = once(s,
+            "/** 音乐默认走用户自己的 NCMAPI 服务；只有中心地址被改成别的（自建 worker）时才跟随中心。 */\nexport const MUSIC_DEFAULT_NCM_BASE = 'https://api-enhance-eight.vercel.app';\n\nexport const resolveMusicWorkerUrl = (\n  cfg?: Pick<MusicCfg, 'workerUrl'> | null,\n  central?: string,\n): string => {\n  const own = normalizeHost(cfg?.workerUrl || '');\n  if (own) return own;\n  const center = normalizeHost(central || '') || normalizeHost(getProxyWorkerUrl());\n  if (!center || center === normalizeHost(DEFAULT_PROXY_WORKER)) return MUSIC_DEFAULT_NCM_BASE;\n  return center;\n};",
+            "export const resolveMusicWorkerUrl = (\n  cfg?: Pick<MusicCfg, 'workerUrl'> | null,\n  central?: string,\n): string => normalizeHost(cfg?.workerUrl || '') || normalizeHost(central || '') || getProxyWorkerUrl();");
+          fs.writeFileSync(p, s);
+          console.log('ok');
+          EOF
+          node /tmp/patch.mjs
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "音乐：网易云接口改回默认的 worker（不再默认指向自己的 NCMAPI）" || echo nothing
+          git push
