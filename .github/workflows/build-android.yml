@@ -66,6 +66,7 @@ jobs:
           node scripts/sync-native-system-alarm.mjs .
           node scripts/sync-native-companion-video.mjs .
           node scripts/sync-native-desktop-pet.mjs .
+          node scripts/sync-native-reality-bridge.mjs .
 
       - name: Capacitor sync
         run: npx cap sync android
