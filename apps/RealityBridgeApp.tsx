@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useOS } from '../context/OSContext';
 import { isRealityBridgeAvailable, realityBridge, type RealityBridgeStatus } from '../utils/realityBridge';
 
+const numCls = 'w-[70px] rounded-xl border border-slate-200 px-2 py-1 text-xs text-slate-700 outline-none focus:border-violet-300';
+
 const RealityBridgeApp: React.FC = () => {
     const { closeApp } = useOS();
     const [status, setStatus] = useState<RealityBridgeStatus | null>(null);
@@ -10,6 +12,12 @@ const RealityBridgeApp: React.FC = () => {
     const [volume, setVolume] = useState(50);
     const [pkg, setPkg] = useState('');
     const [screenText, setScreenText] = useState('');
+    const [tapX, setTapX] = useState(540);
+    const [tapY, setTapY] = useState(1200);
+    const [swX1, setSwX1] = useState(540);
+    const [swY1, setSwY1] = useState(1600);
+    const [swX2, setSwX2] = useState(540);
+    const [swY2, setSwY2] = useState(600);
 
     const available = isRealityBridgeAvailable();
 
@@ -70,6 +78,24 @@ const RealityBridgeApp: React.FC = () => {
                     {screenText ? (
                         <pre className="whitespace-pre-wrap break-words text-[11px] text-slate-500 max-h-48 overflow-y-auto bg-slate-50 rounded-xl p-2">{screenText}</pre>
                     ) : null}
+                </div>
+
+                <div className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+                    <div className="text-xs text-slate-500">点一下（屏幕像素）</div>
+                    <div className="flex gap-2 items-center">
+                        <input className={numCls} type="number" value={tapX} onChange={e => setTapX(Number(e.target.value))} />
+                        <input className={numCls} type="number" value={tapY} onChange={e => setTapY(Number(e.target.value))} />
+                        <button className={btn} onClick={() => guard(() => realityBridge.tap({ x: tapX, y: tapY }))}>点击</button>
+                    </div>
+                    <div className="text-xs text-slate-500 pt-2">滑一下</div>
+                    <div className="flex gap-2 flex-wrap items-center">
+                        <input className={numCls} type="number" value={swX1} onChange={e => setSwX1(Number(e.target.value))} />
+                        <input className={numCls} type="number" value={swY1} onChange={e => setSwY1(Number(e.target.value))} />
+                        <span className="text-[11px] text-slate-400">→</span>
+                        <input className={numCls} type="number" value={swX2} onChange={e => setSwX2(Number(e.target.value))} />
+                        <input className={numCls} type="number" value={swY2} onChange={e => setSwY2(Number(e.target.value))} />
+                        <button className={btn} onClick={() => guard(() => realityBridge.swipe({ x1: swX1, y1: swY1, x2: swX2, y2: swY2, duration: 300 }))}>滑动</button>
+                    </div>
                 </div>
 
                 <div className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">

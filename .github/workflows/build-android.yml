@@ -1,4 +1,5 @@
 name: build-android
+# 触发点：二改收尾（应用名 / 环境变量 / README / 现实桥 UI）后重新打包
 
 on:
   push:
