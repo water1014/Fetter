@@ -52,3 +52,38 @@ export function nativeRequestUrl(value: string): string {
 
 export const llmApiType = (api: {apiType?: LlmApiType; baseUrl: string}): LlmApiType =>
     api.apiType ?? (isAnthropicEndpoint(api.baseUrl) ? 'anthropic' : 'openai');
+
+/* ------------------------------------------------------------------ *
+ * OpenCode Go (opencode.ai/inference/go)
+ * 每个请求都必须带 x-opencode-session 请求头，不带则网关回 400 MissingSessionID。
+ * 会话 ID 存在 localStorage 里，同一个安装始终用同一个。
+ * ------------------------------------------------------------------ */
+const OPENCODE_SESSION_STORAGE_KEY = 'sully.opencode.session';
+
+export function isOpenCodeEndpoint(value: string): boolean {
+    try { return /(?:^|\.)opencode\.ai$/i.test(new URL(value).hostname); }
+    catch { return false; }
+}
+
+function makeOpenCodeSessionId(): string {
+    try { return crypto.randomUUID(); }
+    catch { return 'oc-' + Math.random().toString(36).slice(2, 12); }
+}
+
+export function openCodeSessionId(): string {
+    try {
+        const cached = localStorage.getItem(OPENCODE_SESSION_STORAGE_KEY);
+        if (cached) return cached;
+        const fresh = makeOpenCodeSessionId();
+        localStorage.setItem(OPENCODE_SESSION_STORAGE_KEY, fresh);
+        return fresh;
+    } catch { return makeOpenCodeSessionId(); }
+}
+
+/** 给 opencode.ai 的请求补上 x-opencode-session，别的地址原样放回。 */
+export function withOpenCodeSession<T extends { headers?: HeadersInit }>(url: string, init?: T): T | undefined {
+    if (!isOpenCodeEndpoint(url)) return init;
+    const headers = new Headers(init?.headers);
+    if (!headers.has('x-opencode-session')) headers.set('x-opencode-session', openCodeSessionId());
+    return { ...(init as T), headers } as T;
+}
