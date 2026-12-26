@@ -1,0 +1,46 @@
+name: patch-nai-looks-perchar
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-nai-looks-perchar.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch
+        run: |
+          cat > /tmp/patch.mjs <<'EOF'
+          import fs from 'fs';
+          const once = (src, a, b) => { if (!src.includes(a)) throw new Error('marker not found: ' + a.slice(0, 70)); return src.replace(a, b); };
+
+          let p = 'components/settings/NaiImageSettingsPanel.tsx';
+          let s = fs.readFileSync(p, 'utf8');
+          s = once(s, "import React, { useState } from 'react';", "import React, { useState } from 'react';\nimport { useOS } from '../../context/OSContext';");
+          s = once(s, "export default function NaiImageSettingsPanel() {\n    const [config, setConfig] = useState<NaiImageConfig>(() => loadNaiConfig());", "export default function NaiImageSettingsPanel() {\n    const { activeCharacterId, characters } = useOS();\n    const currentChar = (characters || []).find((c: any) => c.id === activeCharacterId);\n    const looksKey = activeCharacterId || 'default';\n    const [config, setConfig] = useState<NaiImageConfig>(() => loadNaiConfig());");
+          s = once(s, "    const isOpenAi = config.apiStyle === 'openai';", "    const charLooks = config.charLooks || {};\n    const setCharLooks = (text: string) => patch({ charLooks: { ...(config.charLooks || {}), [looksKey]: text } });\n\n    const isOpenAi = config.apiStyle === 'openai';");
+          s = once(s, "value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />", "value={charLooks[looksKey] || ''} onChange={e => setCharLooks(e.target.value)} />");
+          s = once(s, "生图时会自动拼在最前面，不用每次重打头发、眼睛那些。", "{currentChar?.name ? `正在填「${currentChar.name}」的外貌，每个角色各存一份。` : '每个角色各存一份，换角色这里跟着换。'}");
+          s = once(s, "const url = await naiGenerateImage('1girl, smile, upper body, simple background', config);", "const url = await naiGenerateImage('1girl, smile, upper body, simple background', config, { charId: activeCharacterId || undefined });");
+          fs.writeFileSync(p, s);
+
+          p = 'apps/ImageStudioApp.tsx';
+          s = fs.readFileSync(p, 'utf8');
+          s = once(s, "value={config.characterLooks} onChange={e => patch({ characterLooks: e.target.value })} />", "value={(config.charLooks || {})[activeCharacterId || 'default'] || ''} onChange={e => patch({ charLooks: { ...(config.charLooks || {}), [activeCharacterId || 'default']: e.target.value } })} />");
+          s = once(s, "const url = await naiGenerateImage(text, config, { signal: controller.signal });", "const url = await naiGenerateImage(text, config, { signal: controller.signal, charId: activeCharacterId || undefined });");
+          fs.writeFileSync(p, s);
+          console.log('ok');
+          EOF
+          node /tmp/patch.mjs
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "生图：设置页与画室的外貌改成按角色分开存" || echo nothing
+          git push
