@@ -221,7 +221,10 @@ function convertAnthropicStream(response: Response): Response {
 
 /** All transformations are request-local. No credential registry or automatic retry/proxy fallback. */
 export async function fetchLlm(resource: RequestInfo | URL, init?: LlmRequestInit, transport: typeof fetch = globalThis.fetch, browser = typeof window !== 'undefined'): Promise<Response> {
-    if ((transport as FetchTransport).__sullyAnthropic) return transport(resource,init);
+    if ((transport as FetchTransport).__sullyAnthropic) {
+        const earlyUrl = typeof resource === 'string' ? resource : resource instanceof URL ? resource.href : resource.url;
+        return transport(resource, withOpenCodeSession(earlyUrl, init));
+    }
     const inputUrl = typeof resource === 'string' ? resource : resource instanceof URL ? resource.href : resource.url;
     if (!isAnthropicEndpoint(inputUrl)) return transport(resource, withOpenCodeSession(inputUrl, init));
     const request = resource instanceof Request ? resource : undefined;
