@@ -242,7 +242,7 @@ const ChatHeaderShell: React.FC<ChatHeaderShellProps> = ({
     // 背景随 .sully-chat-header 一起从 y=0 延伸，刘海段就是顶栏自己的颜色，和其余 App 统一无缝。
     // minHeight 是地板不是固定高度——border-box 下 padding 在它之上叠加把元素撑高、不挤压内容（区别于固定 h-NN 会劈开）。
     // Chat / GroupChat 在 SELF_SAFE_AREA_APPS 名单里，外壳不再让位，这里加一次不会重复。
-    const headerSafeStyle: React.CSSProperties = { minHeight: headerBaseHeight, paddingTop: 'calc(var(--chrome-top) - 0.5rem)' };
+    const headerSafeStyle: React.CSSProperties = { minHeight: headerBaseHeight, paddingTop: 'calc(var(--chrome-top) - 1.1rem)' };
     // 白框和装扮用 CSS 把顶栏染深时代码里没有条件可挂，只能渲染后实测；量不出来（图片、认不得的颜色）退回静态声明。
     // 只在输入变化时量一次，不跟消息或每帧走。
     const headerRef = useRef<HTMLDivElement>(null);
@@ -428,8 +428,8 @@ const ChatHeaderShell: React.FC<ChatHeaderShellProps> = ({
                     <div className="w-10" />
                 </div>
             ) : useCenteredLayout ? (
-                <div className="relative w-full min-h-[44px] flex items-end justify-center">
-                    <button onClick={onClose} className={`sully-chat-back absolute left-0 bottom-1 p-2 ${iconButtonClass}`}>
+                <div className="relative w-full min-h-[34px] flex items-end justify-center">
+                    <button onClick={onClose} className={`sully-chat-back absolute left-0 bottom-0 p-2 ${iconButtonClass}`}>
                         <CaretLeft className="w-5 h-5" weight="bold" />
                     </button>
 
@@ -442,11 +442,11 @@ const ChatHeaderShell: React.FC<ChatHeaderShellProps> = ({
                         {renderCenteredInfo()}
                     </div>
 
-                    {!hideTrigger && <button data-guide="generate" data-icon={triggerIcon} onClick={onTriggerAI} className={`sully-chat-trigger absolute right-0 bottom-1 p-2 ${actionButtonClass}`} title={triggerIcon === 'stop' ? '停止生成' : '触发 AI'}>
+                    {!hideTrigger && <button data-guide="generate" data-icon={triggerIcon} onClick={onTriggerAI} className={`sully-chat-trigger absolute right-0 bottom-0 p-2 ${actionButtonClass}`} title={triggerIcon === 'stop' ? '停止生成' : '触发 AI'}>
                         {triggerIconNode}
                     </button>}
                     {extraAction && (
-                        <button onClick={extraAction.onClick} className={`sully-chat-extra-action absolute right-10 bottom-1 p-2 ${iconButtonClass}`} title={extraAction.label} aria-label={extraAction.label}>
+                        <button onClick={extraAction.onClick} className={`sully-chat-extra-action absolute right-10 bottom-0 p-2 ${iconButtonClass}`} title={extraAction.label} aria-label={extraAction.label}>
                             {extraAction.icon}
                         </button>
                     )}
