@@ -1,4 +1,4 @@
-import { isAnthropicEndpoint, nativeRequestUrl, readLlmResponseText, type LlmRequestInit } from './llmEndpoint';
+import { isAnthropicEndpoint, isOpenCodeEndpoint, nativeRequestUrl, openCodeSessionId, readLlmResponseText, withOpenCodeSession, type LlmRequestInit } from './llmEndpoint';
 import { modelRejectsSamplingParams } from './samplingParamCompat';
 
 type Block = Record<string, any>;
@@ -223,22 +223,24 @@ function convertAnthropicStream(response: Response): Response {
 export async function fetchLlm(resource: RequestInfo | URL, init?: LlmRequestInit, transport: typeof fetch = globalThis.fetch, browser = typeof window !== 'undefined'): Promise<Response> {
     if ((transport as FetchTransport).__sullyAnthropic) return transport(resource,init);
     const inputUrl = typeof resource === 'string' ? resource : resource instanceof URL ? resource.href : resource.url;
-    if (!isAnthropicEndpoint(inputUrl)) return transport(resource,init);
+    if (!isAnthropicEndpoint(inputUrl)) return transport(resource, withOpenCodeSession(inputUrl, init));
     const request = resource instanceof Request ? resource : undefined;
     const method=(init?.method || request?.method || 'GET').toUpperCase();
     const body=init?.body ?? (request && method==='POST' ? await request.clone().text() : undefined);
     let parsed: any;
     if(method==='POST') {
         try {parsed=typeof body==='string' ? JSON.parse(body) : undefined;} catch { /* Other services may also use /messages. */ }
-        if(typeof parsed?.model!=='string' || !Array.isArray(parsed.messages))return transport(resource,init);
-    } else if(method!=='GET' || !/\/messages\/models\/?$/.test(new URL(inputUrl).pathname)) return transport(resource,init);
-    const headers=new Headers(init?.headers || request?.headers);
+        if(typeof parsed?.model!=='string' || !Array.isArray(parsed.messages))return transport(resource, withOpenCodeSession(inputUrl, init));
+    } else if(method!=='GET' || !/\/messages\/models\/?$/.test(new URL(inputUrl).pathname)) return transport(resource, withOpenCodeSession(inputUrl, init));
+    const sessionInit = withOpenCodeSession(inputUrl, init);
+    const headers=new Headers(sessionInit?.headers || request?.headers);
+    if (isOpenCodeEndpoint(inputUrl) && !headers.has('x-opencode-session')) headers.set('x-opencode-session', openCodeSessionId());
     const key=headers.get('x-api-key') || headers.get('authorization')?.replace(/^Bearer\s+/i,'') || '';
     headers.delete('authorization');headers.set('x-api-key',key);headers.set('anthropic-version','2023-06-01');
     if(browser)headers.set('anthropic-dangerous-direct-browser-access','true');
     const url=nativeRequestUrl(inputUrl);
     const inherited: RequestInit = request ? {cache:request.cache,credentials:request.credentials,integrity:request.integrity,keepalive:request.keepalive,mode:request.mode,redirect:request.redirect,referrer:request.referrer,referrerPolicy:request.referrerPolicy} : {};
-    const options:RequestInit={...inherited,...init,method,headers,signal:init?.signal || request?.signal};
+    const options:RequestInit={...inherited,...sessionInit,method,headers,signal:sessionInit?.signal || request?.signal};
     if(method==='POST') {
         if(typeof body!=='string')throw Error('Anthropic 请求必须为 JSON');
         options.body=JSON.stringify(toAnthropicRequest(parsed));headers.set('content-type','application/json');headers.delete('content-length');
