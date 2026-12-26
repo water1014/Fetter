@@ -27,7 +27,7 @@ export const androidModelHttp: typeof fetch = async (resource, init = {}) => {
     if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
     const headers: Record<string, string> = {};
     const input = new Headers(init.headers);
-    for (const name of ['Authorization', 'Content-Type', 'Accept', 'X-Api-Key']) {
+    for (const name of ['Authorization', 'Content-Type', 'Accept', 'X-Api-Key', 'x-opencode-session']) {
         const value = input.get(name);
         if (value !== null) headers[name] = value;
     }
