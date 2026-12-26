@@ -46,7 +46,7 @@ const IconBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 const RealityBridgeApp: React.FC = () => {
     const { closeApp } = useOS();
-    const [tab, setTab] = useState<'bridge' | 'sense' | 'act' | 'gesture'>('bridge');
+    const [tab, setTab] = useState<'bridge' | 'sense' | 'act' | 'gesture' | 'diag'>('bridge');
     const [status, setStatus] = useState<RealityBridgeStatus | null>(null);
     const [snap, setSnap] = useState<RealitySnapshot | null>(null);
     const [error, setError] = useState('');
@@ -60,6 +60,8 @@ const RealityBridgeApp: React.FC = () => {
     const [alarmM, setAlarmM] = useState(0);
     const [timerMin, setTimerMin] = useState(20);
     const [eventTitle, setEventTitle] = useState('');
+    const [diag, setDiag] = useState<Array<{ label: string; ok: boolean; note: string }> | null>(null);
+    const [diagBusy, setDiagBusy] = useState(false);
     const [screenText, setScreenText] = useState('');
     const [tapX, setTapX] = useState(540);
     const [tapY, setTapY] = useState(1200);
@@ -96,6 +98,39 @@ const RealityBridgeApp: React.FC = () => {
     }, [available]);
 
     useEffect(() => { void refresh(); }, [refresh]);
+
+    const runDiag = async () => {
+        if (diagBusy) return;
+        setDiagBusy(true);
+        const lines: Array<{ label: string; ok: boolean; note: string }> = [];
+        const add = (label: string, ok: boolean, note = '') => { lines.push({ label, ok, note }); };
+        add('原生桥', available, available ? '可调用' : '要先装成 APK');
+        try {
+            const s = await realityBridge.getStatus();
+            setStatus(s);
+            add('无障碍', !!s.accessibilityConnected, s.accessibilityConnected ? '已连接' : (s.accessibilityEnabled ? '已开未连接（回桌面再进一次）' : '未开，去开'));
+        } catch (e: any) { add('无障碍', false, e?.message || String(e)); }
+        try {
+            const sn = await realityBridge.getSnapshot();
+            setSnap(sn);
+            add('电量', sn.batteryPercent >= 0, `${sn.batteryPercent}%${sn.charging ? ' 充电中' : ''}`);
+            add('网络', sn.network !== 'none', netLabel(sn.network));
+            add('使用情况访问', sn.hasUsageAccess, sn.hasUsageAccess ? `读到 ${sn.apps.length} 个应用` : '未授权');
+            add('勿扰权限', sn.dndAccess, sn.dndAccess ? `当前：${sn.dnd}` : '未授权');
+        } catch (e: any) { add('状态快照', false, e?.message || String(e)); }
+        try {
+            await realityBridge.setTorch({ on: true });
+            await realityBridge.setTorch({ on: false });
+            setTorchOn(false);
+            add('手电筒', true, '亮了一下又关回去了');
+        } catch (e: any) { add('手电筒', false, e?.message || String(e)); }
+        try {
+            const r = await realityBridge.readScreen();
+            add('读屏', !!r.text, r.text ? `读到 ${r.text.length} 个字` : '读不到字（拿到前台页面再试）');
+        } catch (e: any) { add('读屏', false, e?.message || String(e)); }
+        setDiag(lines);
+        setDiagBusy(false);
+    };
 
     const guard = async (fn: () => Promise<any>) => {
         try { await fn(); setError(''); }
@@ -137,7 +172,7 @@ const RealityBridgeApp: React.FC = () => {
                 </div>
 
                 <div className="flex gap-1.5 px-4 pt-3 overflow-x-auto">
-                    {([['bridge', '本机安卓桥'], ['sense', '感知'], ['act', '操作设备'], ['gesture', '手势']] as const).map(([id, label]) => (
+                    {([['bridge', '本机安卓桥'], ['sense', '感知'], ['act', '操作设备'], ['gesture', '手势'], ['diag', '诊断']] as const).map(([id, label]) => (
                         <button
                             key={id}
                             onClick={() => setTab(id)}
@@ -314,6 +349,7 @@ const RealityBridgeApp: React.FC = () => {
 
                         <div className={sectionLabel}>操作台</div>
                         <div className={`${cardCls} p-4 space-y-3`}>
+                            {!actOn ? <div className="text-[12px] text-amber-600 bg-amber-50 rounded-[14px] px-3 py-2">总开关还关着，先在「启用操作设备」把它打开，下面的按钮才会亮。</div> : null}
                             <div className="flex flex-wrap gap-2">
                                 <button disabled={!canAct('act.torch')} className={pillBtn + (canAct('act.torch') ? '' : ' opacity-40')} onClick={() => guard(async () => {
                                     const next = !torchOn;
@@ -425,6 +461,29 @@ const RealityBridgeApp: React.FC = () => {
 
                         {!connected ? <div className="text-[12px] text-slate-400 px-1 pt-2">无障碍还没开，这几样点了不会生效。</div> : null}
                         {error ? <div className="text-xs text-rose-500 break-words pt-2">{error}</div> : null}
+                    </div>
+                ) : null}
+
+                {tab === 'diag' ? (
+                    <div className="px-4 pt-4 space-y-1">
+                        <div className={sectionLabel}>诊断与记录</div>
+                        <div className={`${cardCls} p-4`}>
+                            <div className="text-[13px] text-slate-500 leading-relaxed">点下面的按钮，一项项试过去：能读到的、能动的，都会在这里标出来。</div>
+                            <button className={pillBtn + ' mt-3'} disabled={diagBusy} onClick={() => void runDiag()}>{diagBusy ? '跑着…' : '跑一遍自检'}</button>
+                            {diag ? (
+                                <div className="mt-3 space-y-2">
+                                    {diag.map((d, i) => (
+                                        <div key={i} className="flex items-start gap-2">
+                                            <span className={d.ok ? 'text-[#2fa84f] text-[13px]' : 'text-rose-500 text-[13px]'}>{d.ok ? '✓' : '✗'}</span>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="text-[13px] text-slate-800 font-medium">{d.label}</div>
+                                                {d.note ? <div className="text-[11px] text-slate-400">{d.note}</div> : null}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : null}
+                        </div>
                     </div>
                 ) : null}
             </div>
