@@ -1,0 +1,72 @@
+name: Register Image Studio App
+
+on:
+  push:
+    paths:
+      - .github/workflows/register-image-studio.yml
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch app registry
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          function replaceOnce(file, from, to) {
+            const src = fs.readFileSync(file, 'utf8');
+            if (src.includes(to)) { console.log('already patched:', file); return; }
+            if (!src.includes(from)) { throw new Error('marker not found in ' + file); }
+            fs.writeFileSync(file, src.replace(from, to));
+            console.log('patched', file);
+          }
+
+          // 1) types.ts — AppID
+          {
+            const file = 'types.ts';
+            let s = fs.readFileSync(file, 'utf8');
+            if (!s.includes("ImageStudio = 'image_studio'")) {
+              const i = s.indexOf('export interface SystemLogContext {');
+              if (i < 0) throw new Error('SystemLogContext not found');
+              const j = s.lastIndexOf('}', i);
+              s = s.slice(0, j) + "  ImageStudio = 'image_studio', // 画室 — NovelAI 生图\n" + s.slice(j);
+              fs.writeFileSync(file, s);
+              console.log('patched', file);
+            }
+          }
+
+          // 2) constants.tsx — icon + app entry
+          replaceOnce(
+            'constants.tsx',
+            '  LifeRecord: ({ className }) => <Leaf className={className} weight="regular" />,',
+            '  LifeRecord: ({ className }) => <Leaf className={className} weight="regular" />,\n  ImageStudio: ({ className }) => <Palette className={className} weight="regular" />,'
+          );
+          replaceOnce(
+            'constants.tsx',
+            '// Hidden temporarily\n];',
+            "// Hidden temporarily\n  { id: AppID.ImageStudio, name: '画室', icon: 'ImageStudio', color: 'violet' },\n];"
+          );
+
+          // 3) PhoneShell.tsx — lazy import + route
+          replaceOnce(
+            'components/PhoneShell.tsx',
+            "const LifeRecordApp = lazyApp(() => import('../apps/LifeRecordApp'));",
+            "const LifeRecordApp = lazyApp(() => import('../apps/LifeRecordApp'));\nconst ImageStudioApp = lazyApp(() => import('../apps/ImageStudioApp'));"
+          );
+          replaceOnce(
+            'components/PhoneShell.tsx',
+            '[AppID.LifeRecord]: LifeRecordApp,',
+            '[AppID.LifeRecord]: LifeRecordApp, [AppID.ImageStudio]: ImageStudioApp,'
+          );
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add types.ts constants.tsx components/PhoneShell.tsx
+          git commit -m "注册画室（ImageStudio）：types / constants / PhoneShell 路由" || echo "nothing to commit"
+          git push
