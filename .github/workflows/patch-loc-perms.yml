@@ -1,0 +1,43 @@
+name: patch-loc-perms
+on: push
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const p = 'scripts/sync-native-app-name.mjs';
+          let s = fs.readFileSync(p, 'utf8');
+          const anchor = '    fs.writeFileSync(stringsPath, strings);\n}';
+          if (!s.includes(anchor)) throw new Error('anchor not found');
+          const add = [
+            '    fs.writeFileSync(stringsPath, strings);',
+            '    // 定位权限：Capacitor 的地理定位插件会检查这两个权限，缺了就直接报错。',
+            '    try {',
+            "        const manifestPath = path.join(root, 'android/app/src/main/AndroidManifest.xml');",
+            "        let manifest = fs.readFileSync(manifestPath, 'utf8');",
+            "        for (const perm of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION']) {",
+            '            if (!manifest.includes(`android.permission.${perm}`)) {',
+            "                manifest = manifest.replace('<application', `<uses-permission android:name=\"android.permission.${perm}\" />\\n    <application`);",
+            '            }',
+            '        }',
+            '        fs.writeFileSync(manifestPath, manifest);',
+            '    } catch (e) { console.warn("定位权限注入失败", e); }',
+            '}',
+          ].join('\n');
+          s = s.replace(anchor, add);
+          fs.writeFileSync(p, s);
+          console.log('ok');
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "打包时补上定位权限（ACCESS_FINE/COARSE_LOCATION）"
+          git push
