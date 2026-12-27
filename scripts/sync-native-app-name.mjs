@@ -23,6 +23,17 @@ export function syncNativeAppName(wrapperRoot, appName) {
     // Validate all expected labels before changing either file.
     fs.writeFileSync(configPath, JSON.stringify({ ...config, appName }, null, 2) + '\n');
     fs.writeFileSync(stringsPath, strings);
+    // 定位权限：Capacitor 的地理定位插件会检查这两个权限，缺了就直接报错。
+    try {
+        const manifestPath = path.join(root, 'android/app/src/main/AndroidManifest.xml');
+        let manifest = fs.readFileSync(manifestPath, 'utf8');
+        for (const perm of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION']) {
+            if (!manifest.includes(`android.permission.${perm}`)) {
+                manifest = manifest.replace('<application', `<uses-permission android:name="android.permission.${perm}" />\n    <application`);
+            }
+        }
+        fs.writeFileSync(manifestPath, manifest);
+    } catch (e) { console.warn("定位权限注入失败", e); }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
