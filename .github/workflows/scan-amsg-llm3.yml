@@ -1,0 +1,35 @@
+name: scan-amsg-llm3
+on: push
+permissions:
+  contents: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const dir = 'worker/amsg/src';
+          const out = [];
+          for (const f of fs.readdirSync(dir)) {
+            if (!f.endsWith('.ts') || f.includes('.test.')) continue;
+            const s = fs.readFileSync(path.join(dir, f), 'utf8');
+            const lines = s.split('\n');
+            lines.forEach((l, i) => {
+              if (/upstream|Llm|LLM|llm/.test(l) && l.length < 260) {
+                out.push(f + ':' + (i + 1) + ': ' + l.trim().slice(0, 200));
+              }
+            });
+          }
+          fs.writeFileSync('notes/amsg-llm-scan3.txt', out.slice(0, 150).join('\n') + '\nTOTAL ' + out.length + '\n');
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "扫描 amsg worker 的 llm/upstream"
+          git push
