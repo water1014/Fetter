@@ -1,0 +1,27 @@
+name: patch-amsg-session
+on: push
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch bundle
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const p = 'worker/amsg/worker.bundle.js';
+          let s = fs.readFileSync(p, 'utf8');
+          if (s.includes('x-opencode-session')) { console.log('already patched'); process.exit(0); }
+          const prelude = ";(()=>{const __f=globalThis.fetch.bind(globalThis);globalThis.fetch=(i,n)=>{try{const u=typeof i==='string'?i:(i&&i.url)||'';if(String(u).includes('opencode.ai')){const h=new Headers((n&&n.headers)||(i&&i.headers)||{});if(!h.has('x-opencode-session')){h.set('x-opencode-session',(globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():('f-'+Date.now()+'-'+Math.floor(Math.random()*1e9)));}n=Object.assign({},n,{headers:h});}}catch(e){}return __f(i,n);};})();\n";
+          fs.writeFileSync(p, prelude + s);
+          console.log('prepended', prelude.length);
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "fetter-bot"
+          git config user.email "fetter-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "amsg worker：发往 opencode.ai 的请求自动补 x-opencode-session"
+          git push
