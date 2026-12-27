@@ -1,0 +1,29 @@
+cronTrigger.ts:156: headers: { 'Content-Type': 'application/json' },
+emotionEval.ts:67: * 凭据表里存的是 `apiUrl`（已经是 /chat/completions 那个终点地址），而评估请求走的是
+emotionEval.ts:68: * requestEmotionEval 那套 `{ baseUrl }` 口径——它自己会补 /chat/completions，所以这里
+index.ts:2006: headers: (sid, protocolVersion) => buildMcpDirectHeaders(hit.server, sid, protocolVersion),
+index.ts:2783: // /chat/completions 的请求体（amsg-shared 的 buildLlmRequestBody 只做
+index.ts:3749: headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS },
+index.ts:4063: const response = await upstream.fetch(new Request(url.toString(), { headers: request.headers }), env);
+index.ts:4102: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4160: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4196: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4217: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4239: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4283: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4294: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4328: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4344: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+index.ts:4421: if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+instantChat.ts:500: headers: encryptedHeaders,
+instantChat.ts:638: headers: encryptedHeaders,
+nativeFcm.ts:75: headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+nativeFcm.ts:140: headers: {
+nativeFcm.ts:240: headers: {
+rescue.ts:647: headers: { 'Content-Type': 'application/json; charset=utf-8', ...RESCUE_SECURITY_HEADERS },
+rescue.ts:670: return new Response('Not Found', { status: 404, headers: RESCUE_SECURITY_HEADERS });
+rescue.ts:769: headers: {
+rescue.ts:807: headers: { 'Content-Type': 'application/json', 'X-Rescue-Token': token },
+selfUpdate.ts:125: headers: { Authorization: `Bearer ${token}`, ...init.headers },
+selfUpdate.ts:286: headers: { 'User-Agent': 'sullyos-amsg-self-update' },
+TOTAL 28
